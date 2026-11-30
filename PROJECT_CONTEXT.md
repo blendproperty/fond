@@ -1,11 +1,11 @@
-## 2026-11-30 — Midpoint Hub coming-soon page refresh
+## 2026-11-30 — Midpoint Hub coming-soon page refresh live
 
 - **Implementation.** RideLink, Car Wash and The Suites now share one responsive page layout with a clearer service title, a benefit for visitors, existing imagery and a compact Explore Midpoint link. RideLink public preview copy focuses on shorter trips around Midpoint. Its proposed commercial model and payment provider have been removed from the public preview.
-- **Testing.** Production build, TypeScript, 274 unit tests and eight focused browser tests passed locally. Chromium checked all three pages at 320, 390, 768 and 1440 pixels for copy, images, spacing, return navigation and separation from the WhatsApp launcher. Phone and desktop screenshots were inspected.
-- **Commit and push.** Release branch is `codex/refresh-coming-soon-20261130`, based on FOND main at `b3f1cc5`.
-- **Merge.** Pending pull request.
-- **Deployment and configuration.** Staging and production promotion pending. The change uses the existing Hub configuration.
-- **Live production verification.** Pending promotion. Earlier RideLink hardware, tracking, terms, provider, privacy, UAT, training and approval gates remain open.
+- **Testing.** Production build, TypeScript, 274 unit tests and eight focused browser tests passed locally. Chromium checked all three pages at 320, 390, 768 and 1440 pixels and phone and desktop screenshots were inspected. [Feature branch CI](https://github.com/blendproperty/fond/actions/runs/46364751332) and [merged revision CI](https://github.com/blendproperty/fond/actions/runs/46365627465) passed. The [pull request run](https://github.com/blendproperty/fond/actions/runs/46364764599) passed on retry after Chromium failed to capture a screenshot in a coupon test.
+- **Commit and push.** Implementation and initial evidence were pushed as `5d13b8d3c83fbbc803b5a9bd9b008dfc206070c9` on `codex/refresh-coming-soon-20261130`. This release evidence is a documentation-only update on `main`.
+- **Merge.** [PR #25](https://github.com/blendproperty/fond/pull/25) was squash merged as `ff96a2c80b235dbc7de8e0429e40b8552c8b5331`.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/46366313191) and [production promotion](https://github.com/blendproperty/fond/actions/runs/46366545174) passed for that runtime revision. The pages use the existing Hub configuration.
+- **Live production verification.** All three pages returned HTTP 200 and passed browser checks at 320, 390, 768, 1221 and 1440 pixels. Confirmed home-card links, visitor copy, loaded images, button clearance above and at the right edge, no horizontal overflow, and return to the Hub. The 1221×481 check matched the supplied screenshot dimensions. Equivalent staging checks passed. Earlier RideLink hardware, tracking, terms, provider, privacy, UAT, training and approval gates remain open.
 
 ## 2026-11-30 — RideLink coming-soon page live
 
