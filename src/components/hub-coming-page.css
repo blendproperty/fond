@@ -1,0 +1,79 @@
+.hub-coming-page {
+  display: grid;
+  grid-template: "copy photo" auto "return photo" auto / minmax(0, 2fr) minmax(0, 3fr);
+  gap: 30px clamp(28px, 4vw, 56px);
+  padding-block: clamp(36px, 5vw, 64px);
+}
+
+.hub-coming-copy {
+  grid-area: copy;
+  align-self: end;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.hub-shell .hub-coming-copy > * {
+  margin: 0;
+}
+
+.hub-coming-status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #e8efe7;
+  color: #23473a;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.hub-wide .hub-coming-copy h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -.04em;
+}
+
+.hub-coming-headline {
+  font-size: clamp(1.25rem, 2.3vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.25;
+  color: #23473a;
+}
+
+.hub-coming-description {
+  max-width: 42ch;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: #435b52;
+}
+
+.hub-coming-photo {
+  grid-area: photo;
+  align-self: center;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+.hub-shell .hub-coming-return {
+  grid-area: return;
+  align-self: start;
+  justify-self: start;
+  width: fit-content;
+}
+
+.hub-coming-return:focus-visible {
+  outline: 3px solid #178c7c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+  .hub-coming-page {
+    grid-template: "copy" "photo" "return" / minmax(0, 1fr);
+    gap: 24px;
+    padding-block: 24px 36px;
+  }
+}

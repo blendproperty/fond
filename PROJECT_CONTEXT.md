@@ -1,3 +1,12 @@
+## 2026-11-30 — Midpoint Hub coming-soon page refresh
+
+- **Implementation.** RideLink, Car Wash and The Suites now share one responsive page layout with a clearer service title, a benefit for visitors, existing imagery and a compact Explore Midpoint link. RideLink public preview copy focuses on shorter trips around Midpoint. Its proposed commercial model and payment provider have been removed from the public preview.
+- **Testing.** Production build, TypeScript, 274 unit tests and eight focused browser tests passed locally. Chromium checked all three pages at 320, 390, 768 and 1440 pixels for copy, images, spacing, return navigation and separation from the WhatsApp launcher. Phone and desktop screenshots were inspected.
+- **Commit and push.** Release branch is `codex/refresh-coming-soon-20261130`, based on FOND main at `b3f1cc5`.
+- **Merge.** Pending pull request.
+- **Deployment and configuration.** Staging and production promotion pending. The change uses the existing Hub configuration.
+- **Live production verification.** Pending promotion. Earlier RideLink hardware, tracking, terms, provider, privacy, UAT, training and approval gates remain open.
+
 ## 2026-11-30 — RideLink coming-soon page live
 
 - **Implementation.** Added a RideLink destination card with the existing Coming Soon badge to the Midpoint Hub home and a matching `/ridelink` preview. It introduces e-bikes and e-scooters, presents subscription and deposit plus pay-per-trip as options under review, and names Netcash as the planned payment provider. The image is an AI-generated concept of a bike and scooter at an office campus.

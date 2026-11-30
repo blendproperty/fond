@@ -27,21 +27,38 @@ test('Hub destinations, real empty calendars and forms work on desktop and phone
   }
 });
 
-test('RideLink coming-soon card opens its preview and returns to the Hub', async ({ page }) => {
-  await page.goto('/hub');
-  const card = page.getByRole('link', { name: /COMING SOON RIDELINK/i });
-  await expect(card.locator('img')).toHaveJSProperty('naturalWidth', 1400);
-  await card.click();
-  await expect(page).toHaveURL(/\/ridelink$/);
-  await expect(page.getByRole('heading', { name: 'RideLink', exact: true })).toBeVisible();
-  await expect(page.getByText(/subscription or a deposit with pay-per-trip pricing/i)).toBeVisible();
-  await expect(page.getByText(/payments are planned through Netcash/i)).toBeVisible();
-  await expect(page.getByRole('img', { name: /concept illustration/i })).toHaveJSProperty('naturalWidth', 1400);
-  await expect(page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Explore Midpoint', exact: true }).click();
-  await expect(page).toHaveURL(/\/hub$/);
-});
+for (const { path, title, benefit } of [
+  { path: '/ridelink', title: 'RideLink', benefit: /quick trip across the precinct/i },
+  { path: '/car-wash', title: 'Car Wash', benefit: /save yourself a separate trip/i },
+  { path: '/suites', title: 'The Suites', benefit: /visiting colleagues and business guests/i },
+]) {
+  test(`${title} coming-soon page explains the service and has a clear return link`, async ({ page }) => {
+    await page.goto('/hub');
+    const card = page.getByRole('link', { name: new RegExp(`COMING SOON ${title}`, 'i') });
+    await expect.poll(() => card.locator('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await card.click();
+    await expect(page).toHaveURL(path);
+
+    const preview = page.getByRole('region', { name: title, exact: true });
+    await expect(preview.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(preview.getByText('Coming soon', { exact: true })).toBeVisible();
+    const description = preview.getByText(benefit);
+    await expect(description).toBeVisible();
+    await expect(preview).not.toContainText(/Netcash|subscription|pay-per-trip|deposit/i);
+    await expect.poll(() => preview.getByRole('img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    const back = preview.getByRole('link', { name: 'Explore Midpoint', exact: true });
+    const descriptionBox = (await description.boundingBox())!;
+    const backBox = (await back.boundingBox())!;
+    expect(backBox.y - descriptionBox.y - descriptionBox.height).toBeGreaterThanOrEqual(24);
+    const chatBox = (await page.getByRole('button', { name: 'Chat on WhatsApp' }).boundingBox())!;
+    expect(backBox.x + backBox.width).toBeLessThan(chatBox.x);
+    await back.click();
+    await expect(page).toHaveURL(/\/hub$/);
+  });
+}
 test('Hub management requires authentication and rejects foreign origins',async({request})=>{
   expect((await request.get('/api/hub/manage?service=gym')).status()).toBe(401);
   expect((await request.post('/api/hub/manage',{data:{service:'gym',action:'event'}})).status()).toBe(401);
