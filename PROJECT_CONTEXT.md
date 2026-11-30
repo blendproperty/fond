@@ -1,3 +1,12 @@
+## 2026-11-30 — RideLink coming-soon page
+
+- **Implementation:** Added a RideLink destination card with the existing Coming Soon badge to the Midpoint Hub home and a matching `/ridelink` preview. It introduces e-bikes and e-scooters, presents subscription and deposit plus pay-per-trip as options under review, and names Netcash as the planned payment provider. The image is an AI-generated concept, not a fleet photograph. This release adds an informational page only.
+- **Testing:** Production build, TypeScript, 274 unit tests, five Hub domain tests, and four focused desktop/mobile Playwright checks passed. Browser checks covered the card link, loaded imagery, pricing and payment copy, returning to the Hub, and viewport width.
+- **Commit and push:** Implementation and this release record are prepared on `codex/ridelink-coming-soon-20261130` against FOND main at `67cae92`.
+- **Merge:** Pending branch CI and review through the normal pull request.
+- **Deployment and configuration:** Staging and production promotion pending. The preview requires no new application settings, routes at the proxy, data migration, or provider credentials.
+- **Live production verification:** Pending website promotion. The separate RideLink app repository documents the scooter PWA and ride recording. Real e-bike and e-scooter acceptance, tracking-server and Hub integration, pricing and deposit terms, Netcash setup and end-to-end financial validation, privacy and operating approvals, and staff training remain open. Existing FOND gates remain in force.
+
 ## 2026-11-27 — Midpoint Cafe WhatsApp fallback activated
 
 - **Implementation:** The imported No Match flow was assigned to Midpoint Cafe (+27 69 042 0108) and was in Draft. Reviewed the existing message and the “Any other message” trigger. See [the WhatChimp bot](https://dashboard.whatchimp.com/bots?id=2fca4b89-1b17-4adc-81e2-4b342a53f9c1).

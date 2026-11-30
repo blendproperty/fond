@@ -2,9 +2,8 @@ import {test,expect} from '@playwright/test';
 test('Hub destinations, real empty calendars and forms work on desktop and phones',async({page})=>{
   await page.goto('/hub');await expect(page.getByRole('heading',{name:/Good (morning|afternoon|evening)\./})).toBeVisible();
   const destinations=page.getByRole('navigation',{name:'Choose a destination'});
-  await expect(destinations.getByRole('link')).toHaveCount(6);
-  await expect(destinations.getByText('COMING SOON',{exact:true})).toHaveCount(2);
-  await expect(destinations.locator('.hub-destination-coming a')).toHaveCount(0);
+  await expect(destinations.getByRole('link')).toHaveCount(7);
+  await expect(destinations.getByText('COMING SOON',{exact:true})).toHaveCount(3);
   await expect(destinations.getByRole('link',{name:/Functions/i})).toHaveAttribute('href','/functions');
   await expect(page.getByRole('link',{name:'Grab a bite at FOND',exact:true})).toHaveCount(0);
   await expect(page.locator('.hub-app-shortcuts')).toHaveCount(0);
@@ -26,6 +25,22 @@ test('Hub destinations, real empty calendars and forms work on desktop and phone
   for(const path of ['/hub','/gym','/gym/signup','/gym/classes','/gym/events','/padel','/padel/signup','/padel/events','/padel/prices','/padel/info','/functions','/hub/manage']){
     await page.goto(path);await expect(page.locator('.hub-shell, .gym-experience, .team-portal, .admin-login')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   }
+});
+
+test('RideLink coming-soon card opens its preview and returns to the Hub', async ({ page }) => {
+  await page.goto('/hub');
+  const card = page.getByRole('link', { name: /COMING SOON RIDELINK/i });
+  await expect(card.locator('img')).toHaveJSProperty('naturalWidth', 1400);
+  await card.click();
+  await expect(page).toHaveURL(/\/ridelink$/);
+  await expect(page.getByRole('heading', { name: 'RideLink', exact: true })).toBeVisible();
+  await expect(page.getByText(/subscription or a deposit with pay-per-trip pricing/i)).toBeVisible();
+  await expect(page.getByText(/payments are planned through Netcash/i)).toBeVisible();
+  await expect(page.getByRole('img', { name: /concept illustration/i })).toHaveJSProperty('naturalWidth', 1400);
+  await expect(page.getByRole('navigation', { name: 'App navigation' }).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Explore Midpoint', exact: true }).click();
+  await expect(page).toHaveURL(/\/hub$/);
 });
 test('Hub management requires authentication and rejects foreign origins',async({request})=>{
   expect((await request.get('/api/hub/manage?service=gym')).status()).toBe(401);
