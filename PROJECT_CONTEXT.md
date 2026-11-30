@@ -1,11 +1,12 @@
-## 2026-11-30 — RideLink coming-soon page
+## 2026-11-30 — RideLink coming-soon page live
 
-- **Implementation:** Added a RideLink destination card with the existing Coming Soon badge to the Midpoint Hub home and a matching `/ridelink` preview. It introduces e-bikes and e-scooters, presents subscription and deposit plus pay-per-trip as options under review, and names Netcash as the planned payment provider. The image is an AI-generated concept, not a fleet photograph. This release adds an informational page only.
-- **Testing:** Production build, TypeScript, 274 unit tests, five Hub domain tests, and four focused desktop/mobile Playwright checks passed. Browser checks covered the card link, loaded imagery, pricing and payment copy, returning to the Hub, and viewport width.
-- **Commit and push:** Implementation and this release record are prepared on `codex/ridelink-coming-soon-20261130` against FOND main at `67cae92`.
-- **Merge:** Pending branch CI and review through the normal pull request.
-- **Deployment and configuration:** Staging and production promotion pending. The preview requires no new application settings, routes at the proxy, data migration, or provider credentials.
-- **Live production verification:** Pending website promotion. The separate RideLink app repository documents the scooter PWA and ride recording. Real e-bike and e-scooter acceptance, tracking-server and Hub integration, pricing and deposit terms, Netcash setup and end-to-end financial validation, privacy and operating approvals, and staff training remain open. Existing FOND gates remain in force.
+- **Implementation.** Added a RideLink destination card with the existing Coming Soon badge to the Midpoint Hub home and a matching `/ridelink` preview. It introduces e-bikes and e-scooters, presents subscription and deposit plus pay-per-trip as options under review, and names Netcash as the planned payment provider. The image is an AI-generated concept of a bike and scooter at an office campus.
+- **Testing.** Production build, TypeScript, 274 unit tests, five Hub domain tests, and four focused desktop and mobile Playwright checks passed locally. Full [pull request CI](https://github.com/blendproperty/fond/actions/runs/46361910683) and [merged revision CI](https://github.com/blendproperty/fond/actions/runs/46362598715) passed, including browser, practice, Hub, and container checks.
+- **Commit and push.** Implementation `755c7478b890820ebeb376f3073e08096b033db1` was pushed on `codex/ridelink-coming-soon-20261130`. This release evidence is a documentation-only update on `main`.
+- **Merge.** [PR #24](https://github.com/blendproperty/fond/pull/24) was squash merged as `62e521a866a322fa0292849a7f9f81b7140c5938`.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/46363349339) and [production promotion](https://github.com/blendproperty/fond/actions/runs/46363585833) passed for that exact runtime revision. The preview uses the existing Hub hosting and application configuration.
+- **Live production verification.** Checked the [Hub home](https://midpointhub.com/) and [RideLink preview](https://midpointhub.com/ridelink) in Chromium at 390 and 1440 pixels. The landing page returned HTTP 200, both images decoded, the label and Netcash copy appeared, the page fit the viewport, and Explore Midpoint returned to `/hub`. The Car Wash and The Suites cards remained available. Equivalent staging checks passed.
+- **Service launch gates.** Real e-bike and e-scooter acceptance, tracking-server and Hub integration, pricing and deposit terms, Netcash setup and end-to-end financial validation, privacy and operating approvals, and staff training remain open. The [RideLink app repository](https://github.com/blendproperty/ridelink) documents the separate scooter PWA and ride recording. Existing FOND gates remain in force.
 
 ## 2026-11-27 — Midpoint Cafe WhatsApp fallback activated
 
