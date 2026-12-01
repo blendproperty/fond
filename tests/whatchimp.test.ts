@@ -9,13 +9,14 @@ import { processNotifications } from '../src/lib/notifications';
 import { providerSecret, saveProviderSecret } from '../src/lib/provider-secrets';
 import { sendWhatChimpOrder, sendWhatChimpSessionTest, validateWhatChimpConfig, whatChimpConfigured, whatChimpDeliveryStatus } from '../src/lib/whatchimp';
 import { sendWhatsAppNotification } from '../src/lib/whatsapp';
+import { alertWhatsAppFailures } from '../src/lib/whatsapp-failure-alerts';
 
 process.env.FOND_DB_PATH = ':memory:';
 const originalFetch = globalThis.fetch;
 const config = { enabled: true, phoneNumberId: '123456789012345', acceptedTemplateId: '456012', readyTemplateId: '456014', nameParameter: '', referenceParameter: 'templateVariable-order_reference-2' };
 beforeEach(() => {
   resetDbForTests(); process.env.FOND_CREDENTIALS_KEY = 'f'.repeat(64); process.env.FOND_PUBLIC_URL = 'https://fond-test.mid-point.co.za';
-  saveDocument('whatchimp-config', validateWhatChimpConfig(config), 'test'); saveProviderSecret('whatchimp-api-token', '12345|' + 'x'.repeat(40), 'test');
+  saveDocument('whatchimp-config', validateWhatChimpConfig(config), 'test'); saveProviderSecret('whatchimp-api-token', 'wc_live_' + 'x'.repeat(40), 'test');
 });
 afterEach(() => { globalThis.fetch = originalFetch; delete process.env.FOND_CREDENTIALS_KEY; delete process.env.FOND_PUBLIC_URL; });
 test('WhatChimp supports approved production domains and rejects other hosts or incomplete mappings', async () => {
@@ -33,12 +34,12 @@ test('WhatChimp supports approved production domains and rejects other hosts or 
 });
 test('WhatChimp sends form-encoded template parameters and never places secrets in the URL', async () => {
   globalThis.fetch = (async (url, options) => {
-    assert.equal(String(url), 'https://app.whatchimp.com/api/v1/whatsapp/send/template');
+    assert.equal(String(url), 'https://api.whatchimp.com/api/v1/whatsapp/send/template');
     assert.equal(options?.redirect, 'error');
     const body = options?.body as URLSearchParams;
     assert.equal(body.get('apiToken'), providerSecret('whatchimp-api-token'));
     assert.equal(body.get('phone_number'), '27821234567'); assert.equal(body.get('template_id'), '456014');
-    assert.equal(body.has(''), false); assert.equal(body.has('templateVariable-Name-1'), false); assert.equal(body.get(config.referenceParameter), 'FOND-TEST');
+    assert.equal(body.has(''), false); assert.equal(body.get('templateVariable-Name-1'), 'Tester'); assert.equal(body.get(config.referenceParameter), 'FOND-TEST');
     return Response.json({ status: '1', wa_message_id: 'wamid.test' });
   }) as typeof fetch;
   assert.deepEqual(await sendWhatsAppNotification({ toE164: '+27821234567', templateName: 'order_ready', customerName: 'Tester', reference: 'FOND-TEST' }), { sent: true, providerId: 'wamid.test' });
@@ -46,7 +47,7 @@ test('WhatChimp sends form-encoded template parameters and never places secrets 
 test('Session test does not enable automated notifications and requires explicit provider acceptance', async () => {
   saveDocument('whatchimp-config', { ...config, enabled: false }, 'test');
   globalThis.fetch = (async (url, options) => {
-    assert.equal(String(url), 'https://app.whatchimp.com/api/v1/whatsapp/send');
+    assert.equal(String(url), 'https://api.whatchimp.com/api/v1/whatsapp/send');
     assert.match((options?.body as URLSearchParams).get('message') ?? '', /connection test/);
     return Response.json({ status: '0', message: 'Rejected secret data must not be returned' });
   }) as typeof fetch;
@@ -78,7 +79,7 @@ test('Production order events send accepted and ready templates only for WhatsAp
   const optedOut = createOrder({...base,submissionKey:randomUUID(),whatsappOptIn:false});
   const sent: string[] = [];
   globalThis.fetch = (async (url, options) => {
-    assert.equal(String(url), 'https://app.whatchimp.com/api/v1/whatsapp/send/template');
+    assert.equal(String(url), 'https://api.whatchimp.com/api/v1/whatsapp/send/template');
     const body = options?.body as URLSearchParams;
     assert.equal(body.get(config.referenceParameter), optedIn.displayReference);
     sent.push(body.get('template_id')!);
@@ -91,4 +92,41 @@ test('Production order events send accepted and ready templates only for WhatsAp
   assert.deepEqual(sent, [config.acceptedTemplateId,config.readyTemplateId]);
   assert.equal((getDb().prepare('SELECT count(*) AS n FROM notification_jobs').get() as {n:number}).n, 2);
   assert.equal((getDb().prepare("SELECT count(*) AS n FROM notification_jobs WHERE status='provider-accepted'").get() as {n:number}).n, 2);
+});
+
+test('A provider rejection sends one alert per channel using distinct credentials', async () => {
+  process.env.FOND_WHATSAPP_ALERT_EMAIL = 'ops@example.test';
+  process.env.FOND_WHATSAPP_ALERT_PHONE = '+27821234567';
+  process.env.FOND_WHATSAPP_ALERT_API_KEY = 'separate-alert-key';
+  process.env.FOND_WHATSAPP_ALERT_TEMPLATE = 'fond_notification_failure';
+  try {
+    saveProviderSecret('email-api', 're_' + 'a'.repeat(40), 'test');
+    saveDocument('email-from', 'orders@fond.mid-point.co.za', 'test');
+    const now = Date.parse('2026-12-01T12:01:00Z');
+    const calls: string[] = [];
+    globalThis.fetch = (async (url, options) => {
+      calls.push(String(url));
+      if (String(url).startsWith('https://api.resend.com/')) {
+        assert.deepEqual(JSON.parse(String(options?.body)).to, ['ops@example.test']);
+        return Response.json({ id: 'email-test-id' });
+      }
+      const body = options?.body as URLSearchParams;
+      assert.equal(body.get('apiToken'), 'separate-alert-key');
+      assert.equal(body.get('phone_number'), '27821234567');
+      assert.equal(body.get('template_id'), 'fond_notification_failure');
+      return Response.json({ status: '1', wa_message_id: 'wamid.alert' });
+    }) as typeof fetch;
+    await alertWhatsAppFailures(now);
+    assert.equal(calls.length, 0);
+    getDb().prepare("INSERT INTO notification_jobs VALUES ('job','order','order_ready','pending',1,'WHATCHIMP_HTTP_401',?,?)")
+      .run(now, new Date(now).toISOString());
+    await Promise.all([alertWhatsAppFailures(now), alertWhatsAppFailures(now)]);
+    await alertWhatsAppFailures(now + 120000);
+    assert.deepEqual(calls, ['https://api.resend.com/emails', 'https://api.whatchimp.com/api/v1/whatsapp/send/template']);
+  } finally {
+    delete process.env.FOND_WHATSAPP_ALERT_EMAIL;
+    delete process.env.FOND_WHATSAPP_ALERT_PHONE;
+    delete process.env.FOND_WHATSAPP_ALERT_API_KEY;
+    delete process.env.FOND_WHATSAPP_ALERT_TEMPLATE;
+  }
 });

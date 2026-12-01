@@ -17,7 +17,7 @@ export function providerSecret(name:ProviderName){
 export function providerSecretStatus(name:ProviderName){return !!getDb().prepare('SELECT 1 FROM provider_secrets WHERE name=?').get(name);}
 export function saveProviderSecret(name:ProviderName,value:string,actor:string){
  if(name==='whatchimp-order-status-token'&&!/^[a-f0-9]{64}$/.test(value))throw new Error('Use a dedicated random 32-byte order-status token.');
- if(name==='whatchimp-api-token'&&(!/^\d+\|[A-Za-z0-9_-]{20,200}$/.test(value)))throw new Error('Enter a valid WhatChimp API key.');
+ if(name==='whatchimp-api-token'&&!/^(?:\d+\||wc_live_)[A-Za-z0-9_-]{20,200}$/.test(value))throw new Error('Enter a valid WhatChimp API key.');
  if(name==='yoco-pos-key'&&(value.length<20||/\s/.test(value)||/^sk_(live|test)_/.test(value)))throw new Error('Use a Yoco personal application API key with business/orders:read, not the online checkout secret.');
  if(!value||value.length>(name==='yoco-pos-key'?8192:1000)||name==='yoco-secret'&&!/^sk_(live|test)_/.test(value)||name==='yoco-webhook'&&!value.startsWith('whsec_')||name==='email-api'&&!value.startsWith('re_')||name==='staff-shared-code'&&!/^[A-Za-z0-9._-]{6,64}$/.test(value)||name==='twilio-auth-token'&&!/^[a-f0-9]{32}$/i.test(value)||name==='meta-access-token'&&value.length<40||name==='meta-app-secret'&&!/^[a-f0-9]{32,64}$/i.test(value)||name==='meta-webhook-verify'&&!/^[A-Za-z0-9._-]{24,128}$/.test(value))throw new Error('Enter a valid credential or staff code.');
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',vaultKey(),iv);cipher.setAAD(Buffer.from(name));const ciphertext=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);

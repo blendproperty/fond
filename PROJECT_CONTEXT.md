@@ -1,3 +1,13 @@
+## 2026-12-01 — WhatChimp API migration and failure alerts
+
+- **Implementation.** Updated FOND to WhatChimp's documented compatibility API and its new key format. Accepted and Ready sends now supply both order-template variables. Added operational alert handling for recent failed order updates, with Resend email and a separately configured WhatChimp key and alert template. Failures are grouped into 30-minute windows.
+- **Testing.** TypeScript and 275 unit tests passed. Tests cover the new order API target and payload, independent email and WhatsApp alert credentials, and duplicate suppression across concurrent staff polling. Production read-only lookup returned 401 with the old key on the new API as well.
+- **Commit and push.** This entry accompanies the implementation. See Git history for the release revision.
+- **Merge.** Direct main release path.
+- **Deployment and configuration.** Production release and alert configuration remain pending. WhatChimp has no FOND key in the migrated workspace. Production needs a Midpoint Cafe scoped sending key. The WhatsApp alert also needs a separate sender credential and approved alert template. Email uses the existing independent Resend connection.
+- **Live production verification.** Resend accepted one manual incident email to Brett (provider ID `01a23194-57b8-7e4b-99ee-ce82f548280a`). Inbox receipt and automatic alert delivery remain open. Mark's Ready job was failed after five attempts at the 14:21 SAST readback. The WhatChimp manual composer switched to the Blend Property Group channel for his existing number, so no template was submitted there. Mark's WhatsApp delivery remains open.
+- **Migration review.** WhatChimp's active Midpoint main menu still shows the legacy Functions and two Gym form paths. The repaired copy remains Draft. Both published n8n delivery workflows had zero recorded executions since 17 November at this check. Alistair was absent from the current People roster. Midpoint order-status and both imported No Match bots are active, with live handset verification open. The existing billing hold and provider, data, routing, training, UAT and approval gates remain open. Asana migration task `1220569282784249` remains open.
+
 ## 2026-12-01 — FOND order WhatsApp notifications rejected by WhatChimp
 
 - **Implementation.** Read-only incident investigation for `FOND-ZPCN-82EK`.

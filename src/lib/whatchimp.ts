@@ -32,7 +32,7 @@ export type WhatChimpResult = { sent: boolean; reason?: string; providerId?: str
 async function requestWhatChimp(path: string, fields: Record<string, string>) {
   if (!whatChimpConfigured()) return { ok: false as const, reason: 'NOT_CONFIGURED' };
   try {
-    const response = await fetch(`https://app.whatchimp.com/api/v1/whatsapp/${path}`, {
+    const response = await fetch(`https://api.whatchimp.com/api/v1/whatsapp/${path}`, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ apiToken: providerSecret('whatchimp-api-token')!, ...fields }),
@@ -61,9 +61,8 @@ export async function sendWhatChimpOrder(notification: { toE164: string; templat
   return sendResult(await requestWhatChimp('send/template', {
     phone_number_id: config.phoneNumberId, phone_number: recipient(notification.toE164),
     template_id: notification.templateName === 'order_accepted' ? config.acceptedTemplateId : config.readyTemplateId,
-    // WhatChimp's built-in Name tag uses its subscriber record; only custom
-    // variables appear in the generated API request. Do not invent a name key.
-    ...(config.nameParameter ? { [config.nameParameter]: notification.customerName } : {}), [config.referenceParameter]: notification.reference,
+    [config.nameParameter || 'templateVariable-Name-1']: notification.customerName,
+    [config.referenceParameter]: notification.reference,
   }));
 }
 export async function whatChimpDeliveryStatus(providerId: string) {
