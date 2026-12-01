@@ -1,3 +1,13 @@
+## 2026-12-01 — Structured incident email verified in production
+
+- **Implementation.** Deployed the four-row failure email with an explanation of the customer impact, error-specific guidance and a direct link to Notifications. Test messages are explicitly labelled.
+- **Testing.** [GitHub verification](https://github.com/blendproperty/fond/actions/runs/46659362541), [staging](https://github.com/blendproperty/fond/actions/runs/46660880374) and [production promotion](https://github.com/blendproperty/fond/actions/runs/46661137449) passed for exact source `0144b78cb8a679b7ee820c7c13ff0c0917398cbb`. Local build, TypeScript, 276 unit tests and visual inspection at 390 px and 760 px passed.
+- **Commit and push.** Source and this documentation checkpoint were pushed to `main`.
+- **Merge.** Direct main release path.
+- **Deployment and configuration.** Verified the healthy production runtime and the new email formatter in its running container. Existing email and WhatsApp provider configuration stayed active.
+- **Live production verification.** An early controlled check ran before the container replacement and produced one old-format test. After the replacement was confirmed, sent a separate labelled, email-only preview using the exact formatter and production Resend sender. Resend accepted it and Outlook confirmed receipt at 15:56:23 SAST with the four incident rows. The earlier controlled record was retained and its synthetic source was removed. The new worker payload passed the local integration test.
+- **Migration recheck.** Confirmed both imported Midpoint Functions “After date selection” bots (`515630aa-2762-4678-861f-82388c3bba37` and `bc8e4aec-995e-46f0-9a35-3bcd2b5180ef`) remain Active with the same `midpointfunctiondatecontinue` keyword on Midpoint Cafe. The repaired menu uses the rebuilt form handoffs. Legacy callers were not reconciled, so both older bots were retained. The old dashboard reached its separate sign-in and the new Scheduled view was empty. Alistair was still Invited. Form recipient delivery, handset UAT, old contact/chats/campaign reconciliation and billing remain open in Asana.
+
 ## 2026-12-01 — Readable incident email and WhatChimp migration recheck
 
 - **Implementation.** Redesigned the FOND WhatsApp failure email with a branded incident table, plain-language impact and next action, a direct Notifications link and a clear test label. The plain-text alternative carries the same details. In-flight email retries keep the original payload and idempotency key.
