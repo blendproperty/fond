@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { emailConfigured, sendEmailMessage } from './email';
+import { buildWhatsAppFailureEmail } from './email-template';
 import { providerSecret } from './provider-secrets';
 import { whatChimpConfig } from './whatchimp';
 
@@ -49,8 +50,10 @@ export async function alertWhatsAppFailures(now = Date.now()) {
   const reasons = [...new Set((test ? failures : actual).map(row => describeFailure(row.error)))];
   const previous = db.prepare('SELECT details FROM operations_notification_jobs WHERE id IN (?,?) ORDER BY id LIMIT 1')
     .get(`email:${bucket}`, `whatsapp:${bucket}`) as { details: string } | undefined;
-  const incident: { test: boolean; reason: string; orders: string } = previous ? JSON.parse(previous.details) : {
+  const incident: { test: boolean; reason: string; orders: string; detectedAt?: string; primaryError?: string } = previous ? JSON.parse(previous.details) : {
     test,
+    detectedAt: stamp,
+    primaryError: (test ? failures : actual)[0].error,
     reason: reasons.length === 1 ? reasons[0] : `${reasons[0]}; ${reasons.length - 1} other issue type(s) in the log`,
     orders: test ? 'None. This was a controlled test' : `${count} order${count === 1 ? '' : 's'}${refs.length ? `, including ${refs.slice(0, 3).join(', ')}` : ''}`,
   };
@@ -77,11 +80,15 @@ export async function alertWhatsAppFailures(now = Date.now()) {
   if (email && emailConfigured() && claimChannel('email', true)) {
     startLog('email', email);
     try {
-      const providerId = await sendEmailMessage(email, {
+      // An in-flight incident keeps its original payload for Resend idempotency.
+      const emailMessage = incident.detectedAt ? buildWhatsAppFailureEmail({
+        ...incident, detectedAt: incident.detectedAt, primaryError: incident.primaryError ?? '',
+      }, adminUrl) : {
         subject: `${incident.test ? 'TEST — ' : ''}FOND alert: WhatsApp order updates failed`,
         text: `${alertText}\n${adminUrl}`,
         html: `<p>${alertText}</p><p><a href="${adminUrl}">Open FOND Admin</a></p>`,
-      }, `fond-whatsapp-failure-${bucket}`);
+      };
+      const providerId = await sendEmailMessage(email, emailMessage, `fond-whatsapp-failure-${bucket}`);
       if (!providerId) throw new Error('No provider message ID');
       finishLog('email', 'provider-accepted', providerId);
       db.prepare('UPDATE app_documents SET value=? WHERE key=? AND updated_at=?')

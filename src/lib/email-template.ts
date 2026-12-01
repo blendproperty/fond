@@ -57,12 +57,14 @@ function receiptLayout(input: {
   statusLine: string;
   content: string;
   footer: string;
-  variant?: 'standard' | 'ready';
+  footerTitle?: string;
+  variant?: 'standard' | 'ready' | 'operations';
 }) {
   const ready=input.variant==='ready';
-  const statusBackground=ready?BRAND.green:BRAND.aqua;
-  const statusTitle=ready?'#ffffff':BRAND.ink;
-  const statusDetail=ready?BRAND.aqua:BRAND.ink;
+  const darkHeader=ready||input.variant==='operations';
+  const statusBackground=darkHeader?BRAND.green:BRAND.aqua;
+  const statusTitle=darkHeader?'#ffffff':BRAND.ink;
+  const statusDetail=darkHeader?BRAND.aqua:BRAND.ink;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>${escapeHtml(input.title)}</title></head>
 <body style="margin:0;padding:0;background:${BRAND.mist};color:${BRAND.ink};font-family:Arial,'Helvetica Neue',sans-serif">
@@ -72,8 +74,41 @@ function receiptLayout(input: {
 <tr><td align="center" style="padding:28px 24px 18px"><img src="${escapeHtml(brandLogoUrl())}" width="300" alt="Midpoint Cafe powered by fond" style="display:block;width:100%;max-width:300px;height:auto;border:0"></td></tr>
 <tr><td bgcolor="${statusBackground}" style="padding:${ready?'21px':'13px'} 22px;text-align:center">${ready?`<p style="margin:0 0 7px;color:${BRAND.aqua};font-size:10px;line-height:14px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase">ORDER READY</p>`:''}<p style="margin:0;color:${statusTitle};font-size:${ready?'19px':'15px'};line-height:${ready?'25px':'20px'};font-weight:800">${escapeHtml(input.title)}</p><p style="margin:4px 0 0;color:${statusDetail};font-size:10px;line-height:15px;font-weight:${ready?'700':'400'}">${escapeHtml(input.statusLine)}</p></td></tr>
 <tr><td style="padding:28px 30px 26px">${input.content}</td></tr>
-<tr><td bgcolor="${BRAND.aqua}" style="padding:22px 28px;text-align:center"><p style="margin:0 0 5px;color:${BRAND.ink};font-size:12px;line-height:17px;font-weight:800">Need help with your order?</p><p style="margin:0;color:${BRAND.ink};font-size:10px;line-height:16px">${escapeHtml(input.footer)}</p><p style="margin:8px 0 0"><a href="${escapeHtml(publicUrl())}" style="color:${BRAND.ink};font-size:10px;line-height:15px;font-weight:800">${escapeHtml(new URL(publicUrl()).hostname)}</a></p></td></tr>
+<tr><td bgcolor="${BRAND.aqua}" style="padding:22px 28px;text-align:center"><p style="margin:0 0 5px;color:${BRAND.ink};font-size:12px;line-height:17px;font-weight:800">${escapeHtml(input.footerTitle ?? 'Need help with your order?')}</p><p style="margin:0;color:${BRAND.ink};font-size:10px;line-height:16px">${escapeHtml(input.footer)}</p><p style="margin:8px 0 0"><a href="${escapeHtml(publicUrl())}" style="color:${BRAND.ink};font-size:10px;line-height:15px;font-weight:800">${escapeHtml(new URL(publicUrl()).hostname)}</a></p></td></tr>
 </table></td></tr></table></body></html>`;
+}
+
+export function buildWhatsAppFailureEmail(incident: {
+  test: boolean;
+  reason: string;
+  orders: string;
+  detectedAt: string;
+  primaryError: string;
+}, logUrl: string): EmailMessage {
+  const title = incident.test ? 'Test only · WhatsApp failure alert' : 'WhatsApp order updates failed';
+  const explanation = incident.test
+    ? 'FOND created a simulated failure to check that the alert and notification log work. No customer order or message was affected.'
+    : 'FOND recorded a failure while sending one or more WhatsApp order updates. An affected customer may have missed an Accepted or Ready message. The order itself stays in FOND and staff can continue processing it.';
+  const nextAction = incident.test
+    ? 'No action is required. You can open Notifications to see the test entries for email and WhatsApp.'
+    : incident.primaryError === 'WHATCHIMP_HTTP_401' || incident.primaryError === 'WHATCHIMP_HTTP_403'
+      ? 'Check the order API key and sending permissions in WhatChimp. In Notifications, review each order’s latest outcome before retrying any update.'
+      : incident.primaryError === 'INVALID_PHONE'
+        ? 'Check the WhatsApp number on each affected order. Review the latest outcome in Notifications before retrying.'
+        : 'Open Notifications, check each affected order’s latest outcome, and confirm any uncertain delivery with the provider before retrying.';
+  const fields = [
+    ['What happened', incident.reason],
+    ['Affected orders', incident.test ? 'None' : incident.orders],
+    ['Detected', `${localDate(incident.detectedAt)} SAST`],
+    ['Channel', 'WhatsApp order notifications'],
+  ];
+  const summary = fields.map(([label, value], index) => `<tr bgcolor="${index % 2 ? BRAND.paper : BRAND.mist}"><th scope="row" align="left" valign="top" width="34%" style="padding:12px 10px;color:${BRAND.green};font-size:13px;line-height:19px;border-bottom:1px solid ${BRAND.line}">${escapeHtml(label)}</th><td valign="top" style="padding:12px 10px;color:${BRAND.ink};font-size:13px;line-height:19px;border-bottom:1px solid ${BRAND.line}">${escapeHtml(value)}</td></tr>`).join('');
+  const content = `<p style="margin:0 0 20px;font-size:14px;line-height:22px">${escapeHtml(explanation)}</p><table width="100%" cellspacing="0" cellpadding="0" border="0" aria-label="Incident details" style="border:1px solid ${BRAND.line};border-collapse:collapse">${summary}</table><h2 style="margin:23px 0 6px;color:${BRAND.green};font-size:15px;line-height:21px">${incident.test ? 'What to expect' : 'What to do next'}</h2><p style="margin:0 0 20px;font-size:14px;line-height:22px">${escapeHtml(nextAction)}</p><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="${BRAND.green}" style="border-radius:6px"><a href="${escapeHtml(logUrl)}" style="display:inline-block;padding:12px 18px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none">Open notification log</a></td></tr></table>`;
+  return {
+    subject: `${incident.test ? 'TEST — ' : ''}FOND alert: WhatsApp order updates failed`,
+    text: [title, explanation, fields.map(([label, value]) => `${label}: ${value}`).join('\n'), nextAction, `Notification log: ${logUrl}`].join('\n\n'),
+    html: receiptLayout({ preview: incident.reason, title, statusLine: 'FOND operations', content, footerTitle: 'FOND notification monitoring', footer: 'This email was generated automatically for FOND operations.', variant: 'operations' }),
+  };
 }
 
 function sectionTitle(value: string) {

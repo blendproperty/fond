@@ -113,6 +113,9 @@ test('A provider rejection sends one alert per channel using distinct credential
         assert.deepEqual(email.to, ['ops@example.test']);
         assert.match(email.text, /WhatChimp rejected the order API key \(HTTP 401\)/);
         assert.match(email.text, /Affected orders: 1 order/);
+        assert.match(email.html, /<table[^>]*aria-label="Incident details"/);
+        assert.match(email.html, /What to do next/);
+        assert.match(email.html, /admin\?section=notifications/);
         return Response.json({ id: 'email-test-id' });
       }
       const body = options?.body as URLSearchParams;

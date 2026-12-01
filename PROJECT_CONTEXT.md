@@ -1,3 +1,12 @@
+## 2026-12-01 — Readable incident email and WhatChimp migration recheck
+
+- **Implementation.** Redesigned the FOND WhatsApp failure email with a branded incident table, plain-language impact and next action, a direct Notifications link and a clear test label. The plain-text alternative carries the same details. In-flight email retries keep the original payload and idempotency key.
+- **Testing.** Local production build, TypeScript and 276 unit tests passed. Chromium previews at 390 px and 760 px showed a readable four-row table and loaded the existing FOND branding without overflow. The worker test confirmed the HTML incident table and Notifications link are in the provider payload.
+- **Commit and push.** This checkpoint accompanies the implementation on `main`.
+- **Merge.** Direct main release path.
+- **Deployment and configuration.** App promotion and a live email sample are pending. No WhatChimp delivery settings changed.
+- **Migration recheck.** Cutover evidence recorded 42 chats and 53 contacts moved and 67 imported bots activated. These counts do not reconcile the entire legacy inventory. The old dashboard reached a separate sign-in page, and the new Scheduled broadcast view remained empty. Alistair still showed Invited with Midpoint Cafe only. The repaired Functions and Gym menu is active, with no post-cutover n8n runs recorded at this check. Successful form delivery, handset UAT, old contacts/chat/campaign reconciliation and billing remain open.
+
 ## 2026-12-01 — Notification log and detailed alerts live
 
 - **Implementation.** Released the dedicated FOND Notifications workspace and detailed failure alerts from source `e7584dc1a16405f83b5b0f941d220865f27dfb1d`. The log preserves existing order history and records operations alerts from this release, with provider references when available.
