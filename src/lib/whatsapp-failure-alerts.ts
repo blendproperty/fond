@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { emailConfigured, sendEmailMessage } from './email';
+import { providerSecret } from './provider-secrets';
 import { whatChimpConfig } from './whatchimp';
 
 const WINDOW_MS = 30 * 60 * 1000;
@@ -8,9 +9,8 @@ const RETRY_MS = 60 * 1000;
 export async function alertWhatsAppFailures(now = Date.now()) {
   const email = process.env.FOND_WHATSAPP_ALERT_EMAIL;
   const phone = process.env.FOND_WHATSAPP_ALERT_PHONE;
-  const token = process.env.FOND_WHATSAPP_ALERT_API_KEY;
   const template = process.env.FOND_WHATSAPP_ALERT_TEMPLATE;
-  if (!email && !(phone && token && template)) return;
+  if (!email && !(phone && template)) return;
 
   const db = getDb();
   const failure = db.prepare(`
@@ -51,8 +51,10 @@ export async function alertWhatsAppFailures(now = Date.now()) {
     }
   }
 
-  if (phone && token && template && claimChannel('whatsapp', false)) {
+  if (phone && template) {
     try {
+      const token = providerSecret('whatchimp-alert-api-token');
+      if (!token || !claimChannel('whatsapp', false)) return;
       const response = await fetch('https://api.whatchimp.com/api/v1/whatsapp/send/template', {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -97,10 +97,11 @@ test('Production order events send accepted and ready templates only for WhatsAp
 test('A provider rejection sends one alert per channel using distinct credentials', async () => {
   process.env.FOND_WHATSAPP_ALERT_EMAIL = 'ops@example.test';
   process.env.FOND_WHATSAPP_ALERT_PHONE = '+27821234567';
-  process.env.FOND_WHATSAPP_ALERT_API_KEY = 'separate-alert-key';
   process.env.FOND_WHATSAPP_ALERT_TEMPLATE = 'fond_notification_failure';
   try {
     saveProviderSecret('email-api', 're_' + 'a'.repeat(40), 'test');
+    const alertKey = 'wc_live_' + 'a'.repeat(40);
+    saveProviderSecret('whatchimp-alert-api-token', alertKey, 'test');
     saveDocument('email-from', 'orders@fond.mid-point.co.za', 'test');
     const now = Date.parse('2026-12-01T12:01:00Z');
     const calls: string[] = [];
@@ -111,7 +112,7 @@ test('A provider rejection sends one alert per channel using distinct credential
         return Response.json({ id: 'email-test-id' });
       }
       const body = options?.body as URLSearchParams;
-      assert.equal(body.get('apiToken'), 'separate-alert-key');
+      assert.equal(body.get('apiToken'), alertKey);
       assert.equal(body.get('phone_number'), '27821234567');
       assert.equal(body.get('template_id'), 'fond_notification_failure');
       return Response.json({ status: '1', wa_message_id: 'wamid.alert' });
@@ -126,7 +127,6 @@ test('A provider rejection sends one alert per channel using distinct credential
   } finally {
     delete process.env.FOND_WHATSAPP_ALERT_EMAIL;
     delete process.env.FOND_WHATSAPP_ALERT_PHONE;
-    delete process.env.FOND_WHATSAPP_ALERT_API_KEY;
     delete process.env.FOND_WHATSAPP_ALERT_TEMPLATE;
   }
 });
