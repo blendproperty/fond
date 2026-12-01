@@ -1,3 +1,12 @@
+## 2026-12-01 — FOND WhatsApp restored and both failure alert channels verified
+
+- **Implementation.** Activated the previously deployed WhatChimp compatibility and alert changes through approved configuration. Only the requested Ready message for `FOND-ZPCN-82EK` was retried. Earlier failed notifications were not bulk-replayed.
+- **Testing.** Both new, distinct Midpoint Cafe credentials authenticated with HTTP 200. Confirmed Mark's order still showed Ready with WhatsApp consent and the previous Ready job was a definitive HTTP 401 failure. One controlled failure row exercised the regular staff-poll alert path and was removed afterward.
+- **Commit and push.** Implementation remains on `edfe086e7200267034d9c53c9fb067954e752451`. This verification is a documentation-only update on `main`.
+- **Merge.** Direct main evidence update.
+- **Deployment and configuration.** The previously promoted runtime remained healthy. Brett saved the new order and separate alert keys in the production vault. WhatChimp showed the `fond_notification_failure` Utility template approved by Meta.
+- **Live production verification.** WhatChimp accepted the real Ready retry at 15:00:09 SAST and accepted the controlled operations WhatsApp alert. The exact two messages appeared in the Midpoint Cafe inbox, sent by their respective keys, with double delivery ticks at 15:00 SAST. The same controlled failure produced an email verified in Brett's Outlook at 15:00:57 SAST. WhatsApp reads are unverified. The Functions and Gym form migration, Alistair routing, separate handset menu and tracking UAT, and provider, billing, data, training and approval gates remain open on Asana task `1220569282784249`.
+
 ## 2026-12-01 — WhatChimp API migration and failure alerts
 
 - **Implementation.** Updated FOND to WhatChimp's documented compatibility API and its new key format. Accepted and Ready sends now supply both order-template variables. Added operational alert handling for recent failed order updates, with Resend email and a separately configured WhatChimp key and alert template. Failures are grouped into 30-minute windows.
