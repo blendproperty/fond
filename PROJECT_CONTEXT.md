@@ -1,3 +1,12 @@
+## 2026-12-01 — FOND order WhatsApp notifications rejected by WhatChimp
+
+- **Implementation.** Read-only incident investigation for `FOND-ZPCN-82EK`.
+- **Testing.** Queried the exact order and its notification jobs in production SQLite in read-only mode, counted retained failures across the queue, and called WhatChimp's message-status endpoint from production using the existing credential and a diagnostic message ID. WhatChimp returned HTTP 401 and “Unauthenticated.”
+- **Commit and push.** This incident evidence is a documentation-only commit on `main`.
+- **Merge.** Direct documentation update on `main`.
+- **Deployment and configuration.** Production ran `ff96a2c80b235dbc7de8e0429e40b8552c8b5331`. WhatsApp order notifications and WhatChimp selection were enabled. The stored WhatChimp credential was last updated on 2026-10-09. The investigation performed zero deployments, configuration writes or outbound sends.
+- **Live production verification.** This dine-in order had WhatsApp consent and reached Accepted at 14:01:51 and Ready at 14:04:49 SAST. The Accepted job was superseded and retained a 401. As checked at 14:17 SAST, the Ready job was pending after four rejected attempts. Across the retained queue, 32 jobs on 17 distinct orders carried the same 401, and the most recent provider acceptance was 2026-11-27 at 13:04:39 SAST. The reason WhatChimp no longer authenticates the stored credential is unverified. Restoring authentication, reviewing failed or pending jobs for stale notifications, and a controlled handset delivery test remain open. Existing provider, billing, operational, training and approval gates remain open.
+
 ## 2026-11-30 — Midpoint Hub coming-soon page refresh live
 
 - **Implementation.** RideLink, Car Wash and The Suites now share one responsive page layout with a clearer service title, a benefit for visitors, existing imagery and a compact Explore Midpoint link. RideLink public preview copy focuses on shorter trips around Midpoint. Its proposed commercial model and payment provider have been removed from the public preview.
