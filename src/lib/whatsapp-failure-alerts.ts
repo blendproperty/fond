@@ -5,6 +5,22 @@ import { whatChimpConfig } from './whatchimp';
 
 const WINDOW_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
+const DETAILED_TEMPLATE = 'fond_notification_failure_detail';
+
+function describeFailure(error: string) {
+  const reasons: Record<string, string> = {
+    CONTROLLED_ALERT_TEST: 'TEST ONLY — simulated WhatsApp failure',
+    WHATCHIMP_HTTP_401: 'WhatChimp rejected the order API key (HTTP 401)',
+    WHATCHIMP_HTTP_403: 'WhatChimp denied permission to send order updates (HTTP 403)',
+    WHATCHIMP_REJECTED: 'WhatChimp rejected the order message (WHATCHIMP_REJECTED)',
+    NOT_CONFIGURED: 'The WhatsApp order sender is missing required settings (NOT_CONFIGURED)',
+    INVALID_PHONE: 'The order has an invalid WhatsApp number (INVALID_PHONE)',
+    NETWORK_ERROR: 'The WhatsApp provider did not confirm the send (NETWORK_ERROR)',
+  };
+  return reasons[error] ?? (/^[A-Z0-9_]{1,80}$/.test(error)
+    ? `WhatsApp order notification failed (${error})`
+    : 'The previous WhatsApp send was interrupted or could not be confirmed');
+}
 
 export async function alertWhatsAppFailures(now = Date.now()) {
   const email = process.env.FOND_WHATSAPP_ALERT_EMAIL;
@@ -13,18 +29,32 @@ export async function alertWhatsAppFailures(now = Date.now()) {
   if (!email && !(phone && template)) return;
 
   const db = getDb();
-  const failure = db.prepare(`
-    SELECT 1
-    FROM notification_jobs
-    WHERE last_error IS NOT NULL AND updated_at >= ?
-    LIMIT 1
-  `).get(new Date(now - 5 * 60 * 1000).toISOString());
-  if (!failure) return;
+  const failures = db.prepare(`
+    SELECT j.order_id orderId, j.last_error error, o.display_reference reference
+    FROM notification_jobs j LEFT JOIN orders o ON o.id=j.order_id
+    WHERE j.last_error IS NOT NULL AND j.updated_at >= ?
+    ORDER BY j.updated_at DESC,j.id DESC
+  `).all(new Date(now - 5 * 60 * 1000).toISOString()) as { orderId: string; error: string; reference: string | null }[];
+  if (!failures.length) return;
 
   const group = Math.floor(now / WINDOW_MS);
   const stamp = new Date(now).toISOString();
-  const adminUrl = 'https://midpointhub.com/admin';
-  const alertText = 'FOND could not confirm one or more WhatsApp order updates. Open Marketing → Order notification log in FOND Admin to review the failure before retrying.';
+  const adminUrl = 'https://midpointhub.com/admin?section=notifications';
+  const actual = failures.filter(row => row.error !== 'CONTROLLED_ALERT_TEST');
+  const test = !actual.length;
+  const bucket = test ? `test:${group}` : String(group);
+  const marker = (channel: string) => `whatsapp-failure-alert-${channel}${test ? '-test' : ''}`;
+  const count = new Set(actual.map(row => row.orderId)).size;
+  const refs = [...new Set(actual.flatMap(row => row.reference && /^[A-Z0-9-]{1,40}$/.test(row.reference) ? [row.reference] : []))];
+  const reasons = [...new Set((test ? failures : actual).map(row => describeFailure(row.error)))];
+  const previous = db.prepare('SELECT details FROM operations_notification_jobs WHERE id IN (?,?) ORDER BY id LIMIT 1')
+    .get(`email:${bucket}`, `whatsapp:${bucket}`) as { details: string } | undefined;
+  const incident: { test: boolean; reason: string; orders: string } = previous ? JSON.parse(previous.details) : {
+    test,
+    reason: reasons.length === 1 ? reasons[0] : `${reasons[0]}; ${reasons.length - 1} other issue type(s) in the log`,
+    orders: test ? 'None. This was a controlled test' : `${count} order${count === 1 ? '' : 's'}${refs.length ? `, including ${refs.slice(0, 3).join(', ')}` : ''}`,
+  };
+  const alertText = `${incident.reason}. Affected orders: ${incident.orders}. Open FOND Admin → FOND → Notifications to review the recorded outcome before retrying.`;
   const claim = db.prepare(`
     INSERT INTO app_documents (key, value, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
@@ -32,42 +62,71 @@ export async function alertWhatsAppFailures(now = Date.now()) {
       AND (app_documents.value <> excluded.value OR ?)
   `);
   const claimChannel = (channel: string, retry: boolean) =>
-    claim.run(`whatsapp-failure-alert-${channel}`, String(-group), stamp,
+    claim.run(marker(channel), String(-group), stamp,
       new Date(now - RETRY_MS).toISOString(), String(group), Number(retry)).changes > 0;
+  const startLog = (channel: string, recipient: string) => db.prepare(`
+    INSERT INTO operations_notification_jobs (id,channel,event,recipient,status,attempts,provider_id,error,updated_at,details)
+    VALUES (?,?,'whatsapp_failure',?,'sending',1,NULL,NULL,?,?)
+    ON CONFLICT(id) DO UPDATE SET status='sending', attempts=attempts+1, error=NULL, updated_at=excluded.updated_at
+  `).run(`${channel}:${bucket}`, channel, recipient, stamp, JSON.stringify(incident));
+  const finishLog = (channel: string, status: string, providerId: string | null, error: string | null = null) =>
+    db.prepare('UPDATE operations_notification_jobs SET status=?,provider_id=?,error=?,updated_at=? WHERE id=?')
+      .run(status, providerId, error, new Date().toISOString(), `${channel}:${bucket}`);
 
   // Resend deduplicates concurrent or retried requests for this group.
   if (email && emailConfigured() && claimChannel('email', true)) {
+    startLog('email', email);
     try {
       const providerId = await sendEmailMessage(email, {
-        subject: 'FOND alert: WhatsApp order updates failed',
+        subject: `${incident.test ? 'TEST — ' : ''}FOND alert: WhatsApp order updates failed`,
         text: `${alertText}\n${adminUrl}`,
         html: `<p>${alertText}</p><p><a href="${adminUrl}">Open FOND Admin</a></p>`,
-      }, `fond-whatsapp-failure-${group}`);
+      }, `fond-whatsapp-failure-${bucket}`);
       if (!providerId) throw new Error('No provider message ID');
+      finishLog('email', 'provider-accepted', providerId);
       db.prepare('UPDATE app_documents SET value=? WHERE key=? AND updated_at=?')
-        .run(String(group), 'whatsapp-failure-alert-email', stamp);
-    } catch {
+        .run(String(group), marker('email'), stamp);
+    } catch (error) {
+      const rejected = error instanceof Error && /^Email provider rejected this message \(\d{3}\)\.$/.test(error.message);
+      finishLog('email', rejected ? 'failed' : 'unknown', null, rejected ? error.message : 'Email provider response unconfirmed');
       console.error('FOND WhatsApp failure alert email was not confirmed.');
     }
   }
 
   if (phone && template) {
+    let claimed = false;
     try {
       const token = providerSecret('whatchimp-alert-api-token');
       if (!token || !claimChannel('whatsapp', false)) return;
+      claimed = true;
+      startLog('whatsapp', phone);
       const response = await fetch('https://api.whatchimp.com/api/v1/whatsapp/send/template', {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           apiToken: token, phone_number_id: whatChimpConfig().phoneNumberId,
           phone_number: phone.replace(/^\+/, ''), template_id: template,
+          ...(template === DETAILED_TEMPLATE ? {
+            'templateVariable-failure_reason-1': incident.reason,
+            'templateVariable-order_references-2': incident.orders,
+          } : {}),
         }),
       });
+      if (!response.ok) {
+        finishLog('whatsapp', 'failed', null, `WHATCHIMP_HTTP_${response.status}`);
+        return;
+      }
       const result = await response.json();
-      if (!response.ok || String(result.status) !== '1' || !result.wa_message_id) throw new Error('Alert rejected');
+      if (String(result.status) !== '1') {
+        finishLog('whatsapp', 'failed', null, 'WHATCHIMP_REJECTED');
+        return;
+      }
+      if (typeof result.wa_message_id !== 'string' || !result.wa_message_id) throw new Error('No provider message ID');
+      finishLog('whatsapp', 'provider-accepted', result.wa_message_id);
       db.prepare('UPDATE app_documents SET value=? WHERE key=? AND updated_at=?')
-        .run(String(group), 'whatsapp-failure-alert-whatsapp', stamp);
+        .run(String(group), marker('whatsapp'), stamp);
     } catch {
+      if (claimed) finishLog('whatsapp', 'unknown', null, 'WhatChimp provider response unconfirmed');
       console.error('FOND WhatsApp failure alert via WhatsApp was not confirmed.');
     }
   }

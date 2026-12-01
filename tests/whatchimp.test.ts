@@ -92,12 +92,13 @@ test('Production order events send accepted and ready templates only for WhatsAp
   assert.deepEqual(sent, [config.acceptedTemplateId,config.readyTemplateId]);
   assert.equal((getDb().prepare('SELECT count(*) AS n FROM notification_jobs').get() as {n:number}).n, 2);
   assert.equal((getDb().prepare("SELECT count(*) AS n FROM notification_jobs WHERE status='provider-accepted'").get() as {n:number}).n, 2);
+  assert.equal(getDb().prepare("SELECT provider_id FROM notification_jobs WHERE template='order_ready'").get()?.provider_id, 'wamid.test2');
 });
 
 test('A provider rejection sends one alert per channel using distinct credentials', async () => {
   process.env.FOND_WHATSAPP_ALERT_EMAIL = 'ops@example.test';
   process.env.FOND_WHATSAPP_ALERT_PHONE = '+27821234567';
-  process.env.FOND_WHATSAPP_ALERT_TEMPLATE = 'fond_notification_failure';
+  process.env.FOND_WHATSAPP_ALERT_TEMPLATE = 'fond_notification_failure_detail';
   try {
     saveProviderSecret('email-api', 're_' + 'a'.repeat(40), 'test');
     const alertKey = 'wc_live_' + 'a'.repeat(40);
@@ -108,22 +109,29 @@ test('A provider rejection sends one alert per channel using distinct credential
     globalThis.fetch = (async (url, options) => {
       calls.push(String(url));
       if (String(url).startsWith('https://api.resend.com/')) {
-        assert.deepEqual(JSON.parse(String(options?.body)).to, ['ops@example.test']);
+        const email = JSON.parse(String(options?.body));
+        assert.deepEqual(email.to, ['ops@example.test']);
+        assert.match(email.text, /WhatChimp rejected the order API key \(HTTP 401\)/);
+        assert.match(email.text, /Affected orders: 1 order/);
         return Response.json({ id: 'email-test-id' });
       }
       const body = options?.body as URLSearchParams;
       assert.equal(body.get('apiToken'), alertKey);
       assert.equal(body.get('phone_number'), '27821234567');
-      assert.equal(body.get('template_id'), 'fond_notification_failure');
+      assert.equal(body.get('template_id'), 'fond_notification_failure_detail');
+      assert.equal(body.get('templateVariable-failure_reason-1'), 'WhatChimp rejected the order API key (HTTP 401)');
+      assert.equal(body.get('templateVariable-order_references-2'), '1 order');
       return Response.json({ status: '1', wa_message_id: 'wamid.alert' });
     }) as typeof fetch;
     await alertWhatsAppFailures(now);
     assert.equal(calls.length, 0);
-    getDb().prepare("INSERT INTO notification_jobs VALUES ('job','order','order_ready','pending',1,'WHATCHIMP_HTTP_401',?,?)")
+    getDb().prepare("INSERT INTO notification_jobs (id,order_id,template,status,attempts,last_error,next_at,updated_at) VALUES ('job','order','order_ready','pending',1,'WHATCHIMP_HTTP_401',?,?)")
       .run(now, new Date(now).toISOString());
     await Promise.all([alertWhatsAppFailures(now), alertWhatsAppFailures(now)]);
     await alertWhatsAppFailures(now + 120000);
     assert.deepEqual(calls, ['https://api.resend.com/emails', 'https://api.whatchimp.com/api/v1/whatsapp/send/template']);
+    assert.deepEqual(getDb().prepare('SELECT status,provider_id FROM operations_notification_jobs ORDER BY channel').all()
+      .map(row => [row.status, row.provider_id]), [['provider-accepted','email-test-id'], ['provider-accepted','wamid.alert']]);
   } finally {
     delete process.env.FOND_WHATSAPP_ALERT_EMAIL;
     delete process.env.FOND_WHATSAPP_ALERT_PHONE;

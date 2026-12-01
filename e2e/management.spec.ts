@@ -71,3 +71,17 @@ test('messaging studio shows the two-message journey and promotion previews for 
  await expect(page.locator('.email-mini-banner')).toBeVisible();
 });
 
+test('notification log opens directly, validates access and applies filters', async ({ page, request }) => {
+  expect((await request.get('/api/admin/manage/notifications')).status()).toBe(401);
+  await page.goto('/admin?section=notifications');
+  await page.getByLabel('Admin access code').fill(process.env.FOND_ADMIN_CODE!);
+  await page.getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Notification log' })).toBeVisible();
+  await page.getByLabel('Order or recipient').fill('NOT-A-REAL-ORDER');
+  await page.getByLabel('Channel', { exact: true }).selectOption('whatsapp');
+  const filtered = page.waitForResponse(response => response.url().includes('q=NOT-A-REAL-ORDER&channel=whatsapp'));
+  await page.getByRole('button', { name: 'Apply filters' }).click();
+  expect((await filtered).ok()).toBeTruthy();
+  await expect(page.getByText('No recorded notifications match these filters.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Refresh log' })).toBeEnabled();
+});

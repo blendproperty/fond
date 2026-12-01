@@ -1,21 +1,23 @@
 'use client';
 import {formatCollectionTime} from '@/lib/fulfilment';
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Grid2x2, List, Lock, LogOut, Megaphone, Minus, Pencil, Plus, RefreshCw, Rows3, Save, Settings, Sparkles, Ticket, Trash2, TrendingDown, TrendingUp, UtensilsCrossed, Users, Wallet } from 'lucide-react';
+import { BarChart3, Bell, Grid2x2, List, Lock, LogOut, Megaphone, Minus, Pencil, Plus, RefreshCw, Rows3, Save, Settings, Sparkles, Ticket, Trash2, TrendingDown, TrendingUp, UtensilsCrossed, Users, Wallet } from 'lucide-react';
 import { money, categories, type Category, type Meal, type Modifier } from '@/lib/menu';
 
 import {LoyaltyApprovalBadge} from './loyalty-approval-badge';
 import { ReportsDashboard } from './reports-dashboard';
 import { CustomersPanel,MarketingPanel,LoyaltyPanel,FinancePanel,SettingsPanel } from './management-panels';
+import { NotificationHistoryPanel } from './notification-history-panel';
 
 
-type AdminSection = 'menu' | 'orders' | 'customers' | 'marketing' | 'loyalty' | 'reports' | 'finance' | 'settings';
+type AdminSection = 'menu' | 'orders' | 'customers' | 'marketing' | 'notifications' | 'loyalty' | 'reports' | 'finance' | 'settings';
 
 const NAV: { key: AdminSection; label: string; icon: typeof UtensilsCrossed; ready: boolean }[] = [
   { key: 'menu', label: 'Menu & specials', icon: UtensilsCrossed, ready: true },
   { key: 'orders', label: 'Orders', icon: BarChart3, ready: true },
   { key: 'customers', label: 'Customers', icon: Users, ready: true },
   { key: 'marketing', label: 'Marketing & CMS', icon: Megaphone, ready: true },
+  { key: 'notifications', label: 'Notifications', icon: Bell, ready: true },
   { key: 'loyalty', label: 'Loyalty', icon: Ticket, ready: true },
   { key: 'reports', label: 'Reports', icon: BarChart3, ready: true },
   { key: 'finance', label: 'Finance', icon: Wallet, ready: true },
@@ -39,7 +41,7 @@ type AdminOrder = {
   createdAt: string;
 };
 
-export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:()=>Promise<void>;workspace?:'all'|'fond'|'operations';initialSection?:'loyalty'}={}) {
+export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:()=>Promise<void>;workspace?:'all'|'fond'|'operations';initialSection?:'loyalty'|'notifications'}={}) {
   const [locked, setLocked] = useState(true);
   const [checking, setChecking] = useState(true);
   const [code, setCode] = useState('');
@@ -129,6 +131,7 @@ export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:
         </header>
         {tab === 'menu' && <MenuAdmin />}
         {tab === 'orders' && <OrdersAdmin />}
+        {tab === 'notifications' && <NotificationHistoryPanel />}
         {tab === 'reports' && <ReportsDashboard />}
         {tab === 'loyalty' && <LoyaltyPanel canConfigure={role==='super-admin'}/>}
         {tab === 'customers' && <CustomersPanel/>}{tab === 'marketing' && <MarketingPanel/>}{tab === 'finance' && <FinancePanel/>}{tab === 'settings' && canConfigure && <SettingsPanel scope={workspace}/>}

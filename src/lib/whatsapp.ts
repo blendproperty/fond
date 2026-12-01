@@ -72,7 +72,7 @@ export function whatsappConfigured(): boolean {
   return whatChimpOrdersConfigured() || metaConfigured() || twilioConfigured() || !!process.env.FOND_WHATSAPP_TOKEN && !!process.env.FOND_WHATSAPP_PHONE_NUMBER_ID;
 }
 
-export async function sendWhatsAppNotification(notification: WhatsAppNotification): Promise<{ sent: boolean; reason?: string }> {
+export async function sendWhatsAppNotification(notification: WhatsAppNotification): Promise<{ sent: boolean; reason?: string; providerId?: string }> {
   if (whatChimpOrdersConfigured()) return sendWhatChimpOrder(notification);
   if (!whatsappConfigured()) {
     return { sent: false, reason: 'NOT_CONFIGURED' };

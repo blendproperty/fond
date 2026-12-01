@@ -9,7 +9,7 @@ export function enqueueNotification(orderId:string,status:string){
   const db=getDb(),o=db.prepare('SELECT whatsapp_opt_in,sms_opt_in,contact_number FROM orders WHERE id=?').get(orderId) as {whatsapp_opt_in:number;sms_opt_in:number;contact_number:string|null}|undefined;
   if(!o?.contact_number)return;
   const template='order_'+status,now=new Date().toISOString();
-  if(o.whatsapp_opt_in)db.prepare("INSERT OR IGNORE INTO notification_jobs VALUES (?,?,?,'pending',0,NULL,?,?)").run(randomUUID(),orderId,template,Date.now(),now);
+  if(o.whatsapp_opt_in)db.prepare("INSERT OR IGNORE INTO notification_jobs (id,order_id,template,status,attempts,last_error,next_at,updated_at) VALUES (?,?,?,'pending',0,NULL,?,?)").run(randomUUID(),orderId,template,Date.now(),now);
   if(o.sms_opt_in)db.prepare("INSERT OR IGNORE INTO sms_jobs VALUES (?,?,?,'pending',0,NULL,NULL,?,?)").run(randomUUID(),orderId,template,Date.now(),now);
 }
 // Staff polling drives this durable queue. No separate background process required.
@@ -20,10 +20,10 @@ export async function processNotifications(){
     const claim=db.prepare("UPDATE notification_jobs SET status='sending',attempts=attempts+1,updated_at=? WHERE id=? AND status='pending'").run(new Date().toISOString(),j.id);
     if(!claim.changes)continue;
     if(['completed','cancelled'].includes(j.order_status)||(j.template==='order_accepted'&&j.order_status==='ready')){db.prepare("UPDATE notification_jobs SET status='superseded' WHERE id=?").run(j.id);continue;}
-    let result:{sent:boolean;reason?:string};
+    let result:Awaited<ReturnType<typeof sendWhatsAppNotification>>;
     try{result=await sendWhatsAppNotification({toE164:normalizePhone(j.contact_number),templateName:j.template,customerName:j.customer_name,reference:j.reference});}catch{result={sent:false,reason:'INVALID_PHONE'};}
     const status=result.sent?'provider-accepted':result.reason==='NOT_CONFIGURED'?'not-configured':result.reason==='NETWORK_ERROR'?'unknown':result.reason==='INVALID_PHONE'?'failed':j.attempts>=4?'failed':'pending';
-    db.prepare('UPDATE notification_jobs SET status=?,last_error=?,next_at=?,updated_at=? WHERE id=?').run(status,result.reason??null,Date.now()+60000*2**j.attempts,new Date().toISOString(),j.id);
+    db.prepare('UPDATE notification_jobs SET status=?,last_error=?,provider_id=?,next_at=?,updated_at=? WHERE id=?').run(status,result.reason??null,result.providerId??null,Date.now()+60000*2**j.attempts,new Date().toISOString(),j.id);
   }
   // An interrupted network send is ambiguous: require human reconciliation, not an automatic duplicate.
   db.prepare("UPDATE notification_jobs SET status='unknown',last_error='Interrupted send; check provider before retrying',updated_at=? WHERE status='sending' AND updated_at<?").run(new Date(now).toISOString(),new Date(now-120000).toISOString());

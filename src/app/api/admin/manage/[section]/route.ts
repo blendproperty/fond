@@ -11,6 +11,7 @@ import { whatsappConfigured } from '@/lib/whatsapp';
 import {smsConfigured} from '@/lib/sms';
 import {DEFAULT_MESSAGE_TEMPLATES,validateMessageTemplates} from '@/lib/message-template-config';
 import {listAdminChanges,rollbackAdminChange} from '@/lib/change-history';
+import {notificationHistory} from '@/lib/notification-history';
 const headers={'Cache-Control':'no-store'};
 type Context={params:Promise<{section:string}>};
 async function actor(){const token=(await cookies()).get(ADMIN_COOKIE)?.value;return isValidAdminToken(token)?(teamSession(token)?'team:'+teamSession(token)!.id:'shared-admin'):null;}
@@ -20,6 +21,7 @@ export async function GET(request:Request,context:Context){
   if(!await actor())return Response.json({message:'Admin access required.'},{status:401,headers});
   const {section}=await context.params,u=new URL(request.url);
   try{
+    if(section==='notifications')return Response.json(notificationHistory(u.searchParams),{headers});
     if(section==='settings'){
       if(!['owner','super-admin'].includes((await role())??''))return Response.json({message:'Owner or super admin access required for settings.'},{status:403,headers});
       const currentRole=await role(),oversight=currentRole==='super-admin'||currentRole==='owner';

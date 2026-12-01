@@ -214,6 +214,20 @@ export function getDb(): DatabaseSync {
     CREATE TABLE IF NOT EXISTS notification_jobs (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, template TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, next_at INTEGER NOT NULL, updated_at TEXT NOT NULL, UNIQUE(order_id, template));
     CREATE TABLE IF NOT EXISTS sms_jobs (id TEXT PRIMARY KEY, order_id TEXT NOT NULL, template TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, provider_id TEXT, last_error TEXT, next_at INTEGER NOT NULL, updated_at TEXT NOT NULL, UNIQUE(order_id, template));
     CREATE UNIQUE INDEX IF NOT EXISTS sms_provider_id ON sms_jobs(provider_id) WHERE provider_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS operations_notification_jobs (
+      id TEXT PRIMARY KEY, channel TEXT NOT NULL, event TEXT NOT NULL, recipient TEXT NOT NULL,
+      status TEXT NOT NULL, attempts INTEGER NOT NULL, provider_id TEXT, error TEXT, updated_at TEXT NOT NULL, details TEXT NOT NULL
+    );
+  `);
+  const notificationColumns = db.prepare('PRAGMA table_info(notification_jobs)').all();
+  if (!notificationColumns.some(column => column.name === 'provider_id')) {
+    db.exec('ALTER TABLE notification_jobs ADD COLUMN provider_id TEXT');
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS notification_jobs_history ON notification_jobs(updated_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS sms_jobs_history ON sms_jobs(updated_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS email_jobs_history ON email_jobs(updated_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS operations_notification_history ON operations_notification_jobs(updated_at DESC, id DESC);
   `);
   // One-time operational configuration approved on 2026-09-28. Apply only
   // to the two managed FOND hosts, record the before/after values for owner
