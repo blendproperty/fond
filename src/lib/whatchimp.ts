@@ -28,6 +28,9 @@ export function whatChimpOrdersConfigured() { return whatChimpConfigured() && wh
 export function whatChimpTemplatesConfigured() {
   try { validateWhatChimpConfig({ ...whatChimpConfig(), enabled: true }); return whatChimpConfigured(); } catch { return false; }
 }
+export const WHATCHIMP_CONTACT_OUTSIDE_KEY = 'WHATCHIMP_CONTACT_OUTSIDE_KEY';
+export const WHATCHIMP_CONTACT_OUTSIDE_KEY_MESSAGE = 'WhatChimp found this contact outside the sending key’s allowed channels.';
+
 export type WhatChimpResult = { sent: boolean; reason?: string; providerId?: string };
 async function requestWhatChimp(path: string, fields: Record<string, string>) {
   if (!whatChimpConfigured()) return { ok: false as const, reason: 'NOT_CONFIGURED' };
@@ -38,6 +41,10 @@ async function requestWhatChimp(path: string, fields: Record<string, string>) {
       body: new URLSearchParams({ apiToken: providerSecret('whatchimp-api-token')!, ...fields }),
     });
     const data = await response.json().catch(() => null) as Record<string, unknown> | null;
+    const error = data?.error as { code?: unknown } | undefined;
+    if (String(data?.status) !== '1' && [error?.code, data?.error, data?.code, data?.message].includes('contact_outside_key')) {
+      return { ok: false as const, reason: WHATCHIMP_CONTACT_OUTSIDE_KEY };
+    }
     if (!response.ok) return { ok: false as const, reason: `WHATCHIMP_HTTP_${response.status}` };
     if (String(data?.status) !== '1') return { ok: false as const, reason: 'WHATCHIMP_REJECTED' };
     return { ok: true as const, data: data! };

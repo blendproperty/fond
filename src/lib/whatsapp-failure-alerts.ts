@@ -2,7 +2,7 @@ import { getDb } from './db';
 import { emailConfigured, sendEmailMessage } from './email';
 import { buildWhatsAppFailureEmail } from './email-template';
 import { providerSecret } from './provider-secrets';
-import { whatChimpConfig } from './whatchimp';
+import { whatChimpConfig, WHATCHIMP_CONTACT_OUTSIDE_KEY, WHATCHIMP_CONTACT_OUTSIDE_KEY_MESSAGE } from './whatchimp';
 
 const WINDOW_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -13,6 +13,7 @@ function describeFailure(error: string) {
     CONTROLLED_ALERT_TEST: 'TEST ONLY — simulated WhatsApp failure',
     WHATCHIMP_HTTP_401: 'WhatChimp rejected the order API key (HTTP 401)',
     WHATCHIMP_HTTP_403: 'WhatChimp denied permission to send order updates (HTTP 403)',
+    [WHATCHIMP_CONTACT_OUTSIDE_KEY]: WHATCHIMP_CONTACT_OUTSIDE_KEY_MESSAGE,
     WHATCHIMP_REJECTED: 'WhatChimp rejected the order message (WHATCHIMP_REJECTED)',
     NOT_CONFIGURED: 'The WhatsApp order sender is missing required settings (NOT_CONFIGURED)',
     INVALID_PHONE: 'The order has an invalid WhatsApp number (INVALID_PHONE)',
