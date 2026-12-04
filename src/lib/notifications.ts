@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from './db';
 import { settings,normalizePhone } from './management';
+import { WHATCHIMP_CONTACT_OUTSIDE_KEY } from './whatchimp';
 import { sendWhatsAppNotification } from './whatsapp';
 import {sendSmsNotification} from './sms';
 import { alertWhatsAppFailures } from './whatsapp-failure-alerts';
@@ -22,7 +23,8 @@ export async function processNotifications(){
     if(['completed','cancelled'].includes(j.order_status)||(j.template==='order_accepted'&&j.order_status==='ready')){db.prepare("UPDATE notification_jobs SET status='superseded' WHERE id=?").run(j.id);continue;}
     let result:Awaited<ReturnType<typeof sendWhatsAppNotification>>;
     try{result=await sendWhatsAppNotification({toE164:normalizePhone(j.contact_number),templateName:j.template,customerName:j.customer_name,reference:j.reference});}catch{result={sent:false,reason:'INVALID_PHONE'};}
-    const status=result.sent?'provider-accepted':result.reason==='NOT_CONFIGURED'?'not-configured':result.reason==='NETWORK_ERROR'?'unknown':result.reason==='INVALID_PHONE'?'failed':j.attempts>=4?'failed':'pending';
+    const permanentFailure = result.reason === 'INVALID_PHONE' || result.reason === WHATCHIMP_CONTACT_OUTSIDE_KEY;
+    const status=result.sent?'provider-accepted':result.reason==='NOT_CONFIGURED'?'not-configured':result.reason==='NETWORK_ERROR'?'unknown':permanentFailure||j.attempts>=4?'failed':'pending';
     db.prepare('UPDATE notification_jobs SET status=?,last_error=?,provider_id=?,next_at=?,updated_at=? WHERE id=?').run(status,result.reason??null,result.providerId??null,Date.now()+60000*2**j.attempts,new Date().toISOString(),j.id);
   }
   // An interrupted network send is ambiguous: require human reconciliation, not an automatic duplicate.

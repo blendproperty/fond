@@ -95,6 +95,30 @@ test('Production order events send accepted and ready templates only for WhatsAp
   assert.equal(getDb().prepare("SELECT provider_id FROM notification_jobs WHERE template='order_ready'").get()?.provider_id, 'wamid.test2');
 });
 
+test('A WhatChimp channel-scope denial is recorded once without an automatic retry', async () => {
+  saveDocument('trading', { ...DEFAULT_SETTINGS, enforceHours: false, whatsappEnabled: true }, 'fixture');
+  const order = createOrder({
+    customerName: 'Customer', lines: [{ id: 'espresso-single', quantity: 1 }], collectionTime: 'ASAP',
+    source: 'customer', contactNumber: '0821234567', submissionKey: randomUUID(), whatsappOptIn: true,
+  });
+  updateOrderStatus(order.id, 'accepted', 'received');
+  let attempts = 0;
+  globalThis.fetch = (async () => {
+    attempts += 1;
+    return Response.json({ status: '0', error: { code: 'contact_outside_key', message: 'Provider detail' } });
+  }) as typeof fetch;
+
+  await processNotifications();
+  getDb().prepare('UPDATE notification_jobs SET next_at=0 WHERE order_id=?').run(order.id);
+  await processNotifications();
+
+  assert.equal(attempts, 1);
+  const job = getDb().prepare('SELECT status, attempts, last_error FROM notification_jobs WHERE order_id=?').get(order.id);
+  assert.equal(job?.status, 'failed');
+  assert.equal(job?.attempts, 1);
+  assert.equal(job?.last_error, 'WHATCHIMP_CONTACT_OUTSIDE_KEY');
+});
+
 test('A provider rejection sends one alert per channel using distinct credentials', async () => {
   process.env.FOND_WHATSAPP_ALERT_EMAIL = 'ops@example.test';
   process.env.FOND_WHATSAPP_ALERT_PHONE = '+27821234567';

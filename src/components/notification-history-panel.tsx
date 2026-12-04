@@ -99,7 +99,7 @@ export function NotificationHistoryPanel() {
             <td>{row.customer || (row.audience === 'operations' ? 'Operations' : 'Customer')}<small>{[row.reference, row.destination].filter(Boolean).join(' · ') || '—'}</small></td>
             <td>{channels[row.channel]}<small>{events[row.event] ?? row.event.replaceAll('_', ' ')}</small>{row.detail && <small style={{whiteSpace:'normal',minWidth:190}}>{row.detail}</small>}</td>
             <td>{outcomes[row.outcome]}<small>{[row.status.replaceAll('-', ' '), row.attempts == null ? '' : `${row.attempts} attempt${row.attempts === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small></td>
-            <td>{row.error || '—'}{row.providerId && <details><summary>Provider reference</summary><small>{row.providerId}</small></details>}</td>
+            <td>{row.error === 'WHATCHIMP_CONTACT_OUTSIDE_KEY' ? 'Contact is outside the WhatChimp sending key’s allowed channels.' : row.error || '—'}{row.providerId && <details><summary>Provider reference</summary><small>{row.providerId}</small></details>}</td>
           </tr>)}</tbody>
         </table>
       </div>}
