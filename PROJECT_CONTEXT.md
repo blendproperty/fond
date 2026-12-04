@@ -1,10 +1,10 @@
 ## 2026-12-04 — FOND WhatsApp cross-channel rejection
 
 - **Implementation.** Recognise WhatChimp’s structured `contact_outside_key` denial, stop automatic retries for that denial, and show a plain-language explanation in the Notifications log and Operations alerts. The existing manual retry remains available after a permissions fix. Historical generic error rows remain as recorded.
-- **Testing.** The queue regression verifies a structured rejection is recorded after one attempt and cannot be retried automatically. All 277 unit tests and TypeScript passed. The regression used a simulated provider response.
+- **Testing.** The queue regression verifies a structured rejection is recorded after one attempt and cannot be retried automatically. All 277 unit tests, TypeScript and the production build passed. The regression used a simulated provider response.
 - **Commit and push.** This entry travels with the diagnostic patch on `codex/fond-whatchimp-channel-scope`.
 - **Merge.** Pending review and CI.
-- **Deployment and configuration.** Following Brett’s action-time approval, created a separate WhatChimp key granting message sending and read-only template access for Midpoint Cafe and Blend Property Group only. The FOND production order key and sender have not been switched.
+- **Deployment and configuration.** Following Brett’s action-time approval, created a separate WhatChimp key granting message sending and read-only template access for Midpoint Cafe and Blend Property Group only. The read-only WhatChimp key check confirmed both scoped channels, message sending and read-only templates. The FOND production order key and sender have not been switched.
 - **Live production verification and remaining gates.** WhatChimp’s order-key API log matched all five attempts on 3 December, 13:22–13:37 SAST, to 403 `contact_outside_key`; the recipient had an existing Blend Property Group conversation. FOND recorded its separate SMS as delivered. No customer replay. A consenting controlled handset with a Blend-only chat must receive a labelled Accepted template from Midpoint Cafe using the new key before the production switch. Production deployment and live readback of the diagnostic patch also remain pending. Prior migration reconciliation, UAT, provider, billing, data, training and approval gates remain open.
 
 ## 2026-12-02 — Midpoint WhatChimp migration repairs and live email tests
