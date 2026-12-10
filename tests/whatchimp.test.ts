@@ -211,3 +211,28 @@ test('Invalid customer numbers flag the duty contact once per active order, even
     delete process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE;
   }
 });
+
+test('Production verification uses the duty route and labels a single send without creating an order', async () => {
+  process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE = '+27821234567';
+  try {
+    saveProviderSecret('whatchimp-alert-api-token', 'wc_live_' + 'a'.repeat(40), 'test');
+    let attempts = 0;
+    globalThis.fetch = (async (_url, options) => {
+      attempts += 1;
+      const body = options?.body as URLSearchParams;
+      assert.equal(body.get('phone_number'), '27821234567');
+      assert.equal(body.get('template_id'), 'fond_notification_failure_detail');
+      assert.match(body.get('templateVariable-failure_reason-1')!, /^TEST ONLY/);
+      assert.equal(body.get('templateVariable-order_references-2'), 'None. This was a controlled test');
+      return Response.json({ status: '1', wa_message_id: 'wamid.test' });
+    }) as typeof fetch;
+    const revision = 'a'.repeat(40);
+    await alertInvalidWhatsAppNumbers(Date.now(), revision);
+    await alertInvalidWhatsAppNumbers(Date.now(), revision);
+    assert.equal(attempts, 1);
+    assert.equal(getDb().prepare('SELECT COUNT(*) n FROM orders').get()?.n, 0);
+    assert.equal(getDb().prepare("SELECT status FROM operations_notification_jobs WHERE id=?").get('invalid-phone-test:' + revision)?.status, 'provider-accepted');
+  } finally {
+    delete process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE;
+  }
+});

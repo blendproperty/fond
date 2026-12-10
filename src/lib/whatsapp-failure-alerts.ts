@@ -141,7 +141,7 @@ async function sendWhatChimpAlert(token: string, phone: string, template: string
   return { error: null, providerId: result.wa_message_id as string };
 }
 
-export async function alertInvalidWhatsAppNumbers(now = Date.now()) {
+export async function alertInvalidWhatsAppNumbers(now = Date.now(), controlledTestId?: string) {
   const phone = process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE?.trim();
   if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) return;
   const token = providerSecret('whatchimp-alert-api-token');
@@ -149,7 +149,7 @@ export async function alertInvalidWhatsAppNumbers(now = Date.now()) {
 
   const db = getDb();
   const stamp = new Date(now).toISOString();
-  const orders = db.prepare(`
+  const orders = controlledTestId ? [{ id: controlledTestId, reference: 'TEST' }] : db.prepare(`
     SELECT DISTINCT o.id, o.display_reference reference
     FROM notification_jobs j JOIN orders o ON o.id=j.order_id
     WHERE j.status='failed' AND j.last_error='INVALID_PHONE' AND j.updated_at >= ?
@@ -169,8 +169,10 @@ export async function alertInvalidWhatsAppNumbers(now = Date.now()) {
 
   await Promise.all(orders.map(async order => {
     if (!/^[A-Z0-9-]{1,40}$/.test(order.reference)) return;
-    const id = `invalid-phone:${order.id}`;
-    const incident = { reason: describeFailure('INVALID_PHONE'), orders: `1 order, ${order.reference}` };
+    const id = controlledTestId ? `invalid-phone-test:${order.id}` : `invalid-phone:${order.id}`;
+    const incident = controlledTestId
+      ? { reason: 'TEST ONLY — simulated invalid WhatsApp number', orders: 'None. This was a controlled test' }
+      : { reason: describeFailure('INVALID_PHONE'), orders: `1 order, ${order.reference}` };
     if (!claim.run(id, phone, stamp, JSON.stringify(incident)).changes) return;
 
     try {
