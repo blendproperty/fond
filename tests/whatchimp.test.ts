@@ -9,7 +9,7 @@ import { processNotifications } from '../src/lib/notifications';
 import { providerSecret, saveProviderSecret } from '../src/lib/provider-secrets';
 import { sendWhatChimpOrder, sendWhatChimpSessionTest, validateWhatChimpConfig, whatChimpConfigured, whatChimpDeliveryStatus } from '../src/lib/whatchimp';
 import { sendWhatsAppNotification } from '../src/lib/whatsapp';
-import { alertWhatsAppFailures } from '../src/lib/whatsapp-failure-alerts';
+import { alertInvalidWhatsAppNumbers, alertWhatsAppFailures } from '../src/lib/whatsapp-failure-alerts';
 
 process.env.FOND_DB_PATH = ':memory:';
 const originalFetch = globalThis.fetch;
@@ -163,5 +163,51 @@ test('A provider rejection sends one alert per channel using distinct credential
     delete process.env.FOND_WHATSAPP_ALERT_EMAIL;
     delete process.env.FOND_WHATSAPP_ALERT_PHONE;
     delete process.env.FOND_WHATSAPP_ALERT_TEMPLATE;
+  }
+});
+
+test('Invalid customer numbers flag the duty contact once per active order, even within the same alert window', async () => {
+  process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE = '+27821234567';
+  try {
+    saveDocument('trading', { ...DEFAULT_SETTINGS, enforceHours: false, whatsappEnabled: true }, 'fixture');
+    const alertKey = 'wc_live_' + 'a'.repeat(40);
+    saveProviderSecret('whatchimp-alert-api-token', alertKey, 'test');
+    const db = getDb();
+    const makeOrder = () => createOrder({
+      customerName: 'Private customer', lines: [{ id: 'espresso-single', quantity: 1 }], collectionTime: 'ASAP',
+      source: 'customer', contactNumber: '0821234567', submissionKey: randomUUID(), whatsappOptIn: true,
+    });
+    const first = makeOrder();
+    const second = makeOrder();
+    const cancelled = makeOrder();
+    const queueInvalidNumber = (order: ReturnType<typeof createOrder>) => {
+      updateOrderStatus(order.id, 'accepted', 'received');
+      db.prepare("UPDATE orders SET contact_number='invalid' WHERE id=?").run(order.id);
+    };
+    queueInvalidNumber(first);
+    queueInvalidNumber(cancelled);
+    updateOrderStatus(cancelled.id, 'cancelled', 'accepted');
+
+    const references: string[] = [];
+    globalThis.fetch = (async (_url, options) => {
+      const body = options?.body as URLSearchParams;
+      assert.equal(body.get('apiToken'), alertKey);
+      assert.equal(body.get('phone_number'), '27821234567');
+      assert.equal(body.get('template_id'), 'fond_notification_failure_detail');
+      assert.match(body.get('templateVariable-failure_reason-1')!, /INVALID_PHONE/);
+      assert.doesNotMatch(body.toString(), /Private\+customer/);
+      references.push(body.get('templateVariable-order_references-2')!);
+      return Response.json({ status: '1', wa_message_id: 'wamid.escalation' });
+    }) as typeof fetch;
+
+    await processNotifications();
+    queueInvalidNumber(second);
+    await processNotifications();
+    await Promise.all([alertInvalidWhatsAppNumbers(), alertInvalidWhatsAppNumbers()]);
+
+    assert.deepEqual(references, ['1 order, ' + first.displayReference, '1 order, ' + second.displayReference]);
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM operations_notification_jobs WHERE status='provider-accepted' AND attempts=1").get()?.n, 2);
+  } finally {
+    delete process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE;
   }
 });
