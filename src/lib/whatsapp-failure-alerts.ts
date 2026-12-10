@@ -6,6 +6,7 @@ import { whatChimpConfig, WHATCHIMP_CONTACT_OUTSIDE_KEY, WHATCHIMP_CONTACT_OUTSI
 
 const WINDOW_MS = 30 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
+const RECENT_FAILURE_MS = 5 * 60 * 1000;
 const DETAILED_TEMPLATE = 'fond_notification_failure_detail';
 
 function describeFailure(error: string) {
@@ -36,7 +37,7 @@ export async function alertWhatsAppFailures(now = Date.now()) {
     FROM notification_jobs j LEFT JOIN orders o ON o.id=j.order_id
     WHERE j.last_error IS NOT NULL AND j.updated_at >= ?
     ORDER BY j.updated_at DESC,j.id DESC
-  `).all(new Date(now - 5 * 60 * 1000).toISOString()) as { orderId: string; error: string; reference: string | null }[];
+  `).all(new Date(now - RECENT_FAILURE_MS).toISOString()) as { orderId: string; error: string; reference: string | null }[];
   if (!failures.length) return;
 
   const group = Math.floor(now / WINDOW_MS);
@@ -108,29 +109,9 @@ export async function alertWhatsAppFailures(now = Date.now()) {
       if (!token || !claimChannel('whatsapp', false)) return;
       claimed = true;
       startLog('whatsapp', phone);
-      const response = await fetch('https://api.whatchimp.com/api/v1/whatsapp/send/template', {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          apiToken: token, phone_number_id: whatChimpConfig().phoneNumberId,
-          phone_number: phone.replace(/^\+/, ''), template_id: template,
-          ...(template === DETAILED_TEMPLATE ? {
-            'templateVariable-failure_reason-1': incident.reason,
-            'templateVariable-order_references-2': incident.orders,
-          } : {}),
-        }),
-      });
-      if (!response.ok) {
-        finishLog('whatsapp', 'failed', null, `WHATCHIMP_HTTP_${response.status}`);
-        return;
-      }
-      const result = await response.json();
-      if (String(result.status) !== '1') {
-        finishLog('whatsapp', 'failed', null, 'WHATCHIMP_REJECTED');
-        return;
-      }
-      if (typeof result.wa_message_id !== 'string' || !result.wa_message_id) throw new Error('No provider message ID');
-      finishLog('whatsapp', 'provider-accepted', result.wa_message_id);
+      const result = await sendWhatChimpAlert(token, phone, template, incident);
+      finishLog('whatsapp', result.error ? 'failed' : 'provider-accepted', result.providerId, result.error);
+      if (result.error) return;
       db.prepare('UPDATE app_documents SET value=? WHERE key=? AND updated_at=?')
         .run(String(group), marker('whatsapp'), stamp);
     } catch {
@@ -138,4 +119,67 @@ export async function alertWhatsAppFailures(now = Date.now()) {
       console.error('FOND WhatsApp failure alert via WhatsApp was not confirmed.');
     }
   }
+}
+
+async function sendWhatChimpAlert(token: string, phone: string, template: string, incident: { reason: string; orders: string }) {
+  const response = await fetch('https://api.whatchimp.com/api/v1/whatsapp/send/template', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      apiToken: token, phone_number_id: whatChimpConfig().phoneNumberId,
+      phone_number: phone.replace(/^\+/, ''), template_id: template,
+      ...(template === DETAILED_TEMPLATE ? {
+        'templateVariable-failure_reason-1': incident.reason,
+        'templateVariable-order_references-2': incident.orders,
+      } : {}),
+    }),
+  });
+  if (!response.ok) return { error: `WHATCHIMP_HTTP_${response.status}`, providerId: null };
+  const result = await response.json();
+  if (String(result.status) !== '1') return { error: 'WHATCHIMP_REJECTED', providerId: null };
+  if (typeof result.wa_message_id !== 'string' || !result.wa_message_id) throw new Error('No provider message ID');
+  return { error: null, providerId: result.wa_message_id as string };
+}
+
+export async function alertInvalidWhatsAppNumbers(now = Date.now(), controlledTestId?: string) {
+  const phone = process.env.FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE?.trim();
+  if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) return;
+  const token = providerSecret('whatchimp-alert-api-token');
+  if (!token) return;
+
+  const db = getDb();
+  const stamp = new Date(now).toISOString();
+  const orders = controlledTestId ? [{ id: controlledTestId, reference: 'TEST' }] : db.prepare(`
+    SELECT DISTINCT o.id, o.display_reference reference
+    FROM notification_jobs j JOIN orders o ON o.id=j.order_id
+    WHERE j.status='failed' AND j.last_error='INVALID_PHONE' AND j.updated_at >= ?
+      AND o.status NOT IN ('completed','cancelled')
+  `).all(new Date(now - RECENT_FAILURE_MS).toISOString()) as { id: string; reference: string }[];
+  const claim = db.prepare(`
+    INSERT INTO operations_notification_jobs (id,channel,event,recipient,status,attempts,updated_at,details)
+    VALUES (?,'whatsapp','whatsapp_failure',?,'sending',1,?,?) ON CONFLICT(id) DO NOTHING
+  `);
+  const finish = db.prepare(`
+    UPDATE operations_notification_jobs SET status=?, provider_id=?, error=?, updated_at=? WHERE id=?
+  `);
+  db.prepare(`
+    UPDATE operations_notification_jobs SET status='unknown', error='Interrupted send; check WhatChimp before retrying', updated_at=?
+    WHERE id LIKE 'invalid-phone:%' AND status='sending' AND updated_at < ?
+  `).run(stamp, new Date(now - 120000).toISOString());
+
+  await Promise.all(orders.map(async order => {
+    if (!/^[A-Z0-9-]{1,40}$/.test(order.reference)) return;
+    const id = controlledTestId ? `invalid-phone-test:${order.id}` : `invalid-phone:${order.id}`;
+    const incident = controlledTestId
+      ? { reason: 'TEST ONLY — simulated invalid WhatsApp number', orders: 'None. This was a controlled test' }
+      : { reason: describeFailure('INVALID_PHONE'), orders: `1 order, ${order.reference}` };
+    if (!claim.run(id, phone, stamp, JSON.stringify(incident)).changes) return;
+
+    try {
+      const result = await sendWhatChimpAlert(token, phone, DETAILED_TEMPLATE, incident);
+      finish.run(result.error ? 'failed' : 'provider-accepted', result.providerId, result.error, new Date().toISOString(), id);
+    } catch {
+      finish.run('unknown', null, 'WhatChimp provider response unconfirmed', new Date().toISOString(), id);
+    }
+  }));
 }

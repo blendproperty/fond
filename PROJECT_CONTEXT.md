@@ -1,3 +1,12 @@
+## 2026-12-10 — FOND invalid WhatsApp number escalation to Ray
+
+- **Implementation.** Route each active order with a failed WhatsApp job caused by local number validation to the configured FOND duty contact through Midpoint Cafe’s approved WhatChimp utility template. Use the existing alerts credential. Send one escalation per order independently of the existing 30-minute alert bucket, and record the provider outcome in FOND Admin Notifications. The message includes the order reference and failure reason. Unexpected send exceptions remain unconfirmed.
+- **Testing.** The notification worker regression uses simulated WhatChimp responses. It verifies separate alerts for two orders within the same window, no repeat alert for the same order, and no disclosure of customer contact details. After adding the optional release delivery check, all 279 tests and TypeScript passed. The check bundles locally and its simulated test sends one labelled message without creating an order.
+- **Commit and push.** This checkpoint accompanies the implementation on the proposed `codex/fond-ray-invalid-phone` branch.
+- **Merge.** Pending review and passing GitHub checks.
+- **Deployment and configuration.** Pending promotion. Production Compose provides the approved FOND contact ending 5519 by default, with an environment override. Staging uses its separate Compose files. The production promotion workflow can send a labelled test and check the WhatChimp delivery receipt when explicitly requested.
+- **Live production verification.** The existing WhatChimp template is approved and sendable. A no-send preview for order FOND-3KBX-9KK8 resolved Ray’s existing contact ending 5519 on Midpoint Cafe without warnings. The preview does not establish incident delivery or live automatic routing. A controlled post-deployment check must confirm the Notifications row and WhatChimp delivery. Existing UAT, provider and operational gates below remain open.
+
 ## 2026-12-04 — FOND WhatsApp cross-channel rejection
 
 - **Implementation.** Recognise WhatChimp’s structured `contact_outside_key` denial, stop automatic retries for that denial, and show a plain-language explanation in the Notifications log and Operations alerts. The existing manual retry remains available after a permissions fix. Historical generic error rows remain as recorded.

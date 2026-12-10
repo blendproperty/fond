@@ -8,6 +8,7 @@ services:
     environment:
       NODE_ENV: production
       FOND_DB_PATH: /app/data/fond.sqlite
+      FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE: "${FOND_WHATSAPP_INVALID_PHONE_ALERT_PHONE-+27662205519}"
     volumes:
       - fond-data:/app/data
     expose:

@@ -6,6 +6,10 @@ on:
         description: Exact verified staging commit to promote
         required: true
         type: string
+      verify_duty_alert:
+        description: Send one labelled FOND duty WhatsApp test and check its delivery
+        type: boolean
+        default: false
 permissions:
   actions: read
   contents: read
@@ -40,8 +44,9 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           VERIFIED_SHA: ${{ inputs.sha }}
+          VERIFY_DUTY_ALERT: ${{ inputs.verify_duty_alert }}
         with:
-          envs: VERIFIED_SHA
+          envs: VERIFIED_SHA,VERIFY_DUTY_ALERT
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
@@ -58,3 +63,6 @@ jobs:
             sleep 5
             docker compose ps
             docker compose exec -T fond wget -qO- http://127.0.0.1:3000/api/health
+            if [ "$VERIFY_DUTY_ALERT" = true ]; then
+              docker compose exec -T fond node check-duty-whatsapp.cjs "$VERIFIED_SHA"
+            fi
