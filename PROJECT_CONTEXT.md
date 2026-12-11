@@ -1,7 +1,7 @@
 ## 2026-12-11 — Café-only order pause with a customer notice
 
 - **Implementation.** The scoped Orders control pauses online café items and keeps Shisanyama (Food Truck) orderable within existing hours and shared capacity rules. Customers see the chosen reason on the FOND landing page and menu. Mixed baskets must remove café items to proceed. Resuming clears the notice. Existing orders, staff entry, order permissions and the Owner-wide trading switch are unchanged.
-- **Testing.** Production build, TypeScript, 279 unit tests and targeted desktop/mobile Playwright checks passed locally. The browser suite exercises the named manager's controls, public notice, blocked café and mixed checkout, successful Shisanyama-only checkout, unchanged global ordering and resume in an isolated fixture.
+- **Testing.** Production build, TypeScript, 279 unit tests and targeted desktop/mobile Playwright checks passed locally. The browser suite exercises the named manager's controls, public notice, blocked café and mixed checkout, successful Shisanyama-only checkout, unchanged global ordering and resume in an isolated fixture. The [first hosted run](https://github.com/blendproperty/fond/actions/runs/48713828147) timed out in an existing loyalty email preview while loading its production logo. The test now uses the same checked-in logo. Both focused desktop and mobile suites passed after that change.
 - **Commit and push.** This context accompanies the code.
 - **Merge.** Main branch release checks pending.
 - **Deployment and configuration.** Staging and production promotions pending. Default café state remains unpaused.
