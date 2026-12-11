@@ -1,11 +1,18 @@
 ## 2026-12-11 — FOND order pause and resume for Michelle
 
 - **Implementation.** Add an account-specific permission for a named manager to pause and resume new FOND orders from the Orders screen. Existing orders remain available. Trading hours, other settings and team roles are unchanged.
-- **Testing.** TypeScript, the production build and 279 unit tests passed locally. Both desktop and mobile browser tests passed, covering access denial for another manager, restricted settings access, both actions, persistence, and public ordering status in an isolated fixture.
-- **Commit and push.** This context is included with the implementation.
-- **Merge.** Main branch release verification is pending.
-- **Deployment and configuration.** Staging, production promotion and the production account grant are pending.
-- **Live production verification.** Michelle will set her own password through Brett's admin handoff. Her actual sign-in and use of the control are pending. Existing UAT, provider, data, training and approval gates below remain open.
+- **Testing.** TypeScript, the production build and 279 unit tests passed locally. Desktop and mobile browser tests covered both actions, persistence, public ordering status, denial for another manager, and rejection of broader settings changes. [Verify FOND](https://github.com/blendproperty/fond/actions/runs/48709419383) passed on the exact release revision.
+- **Commit and push.** Application and initial context committed at `ea4930518da19ec3ed06c3fb4482be5ca49a4561` and pushed to the canonical repository. This evidence is a separate documentation commit.
+- **Merge.** Fast-forwarded `main` directly. No pull request or merge commit.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/48710296640) and [production promotion](https://github.com/blendproperty/fond/actions/runs/48710445111) passed for that exact revision. Verified production checkout and applied an audited grant solely to Michelle's existing active Manager account.
+- **Live production verification.** Production health returned HTTP 200. Anonymous access to the new endpoint returned HTTP 403. The account grant readback passed, and the ordering switch stayed enabled throughout. No live pause, resume, credential, role or authenticator change was made by this release. Brett is handling temporary-password administration. Michelle's actual sign-in and use of the control remain pending. Existing UAT, provider, data, training and approval gates below remain open.
+
+## 2026-12-11 — Michelle's team password reset email diagnosis
+
+- **Finding and evidence.** Production has neither a verified nor a pending administrator-approved recovery address for Michelle. The 10 December 15:50 SAST backup had an approved address for her. The audit recorded a team account update at 05:57 SAST on 11 December. The account update code clears pending recovery approvals, and the 06:04 SAST backup and live database show the approval gone. The timestamp evidence explains the current state. The failure point for any individual request made before that update was not established.
+- **Testing.** The live reset route responded to a no-send input check on both admin hostnames. The Resend sender is configured, the production key still returns the expected sending-only restriction on read, and the dashboard check found no matching reset email for Michelle. The reset route returns the same response for accounts without a recovery destination, and skips sending. No reset or verification message was sent during this diagnosis.
+- **Implementation, commit, merge and deployment.** Read-only investigation. No reset code, account recovery settings, provider settings or runtime deployment changed. Evidence recorded here as documentation.
+- **Live follow-up.** After signing in, Michelle can choose **Recovery email** and verify her mailbox. Her receipt of the verification code and a later reset remain unverified.
 
 ## 2026-12-10 — FOND invalid WhatsApp number escalation to Ray
 
