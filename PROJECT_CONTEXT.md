@@ -1,3 +1,12 @@
+## 2026-12-11 — Michelle's recovery address restored and reset email accepted
+
+- **Implementation.** No application code change. Restored the user-authorized pending recovery destination for Michelle's existing active Manager account. No verified destination was overwritten. Her password, role, authenticator and FOND order permission were left unchanged.
+- **Testing.** The scoped operation verified the account and address, backed up production SQLite and read back the pending approval. Sent exactly one fresh reset request through the public team password reset route. HTTP 200 and a ready challenge for the exact request at 06:20 SAST confirmed Resend accepted the email. FOND marks the challenge ready only after Resend returns success.
+- **Commit and push.** Documentation-only evidence on canonical `main`.
+- **Merge.** No application merge or pull request.
+- **Deployment and configuration.** Updated the production account recovery setting with an audit event. Backup `pre-recovery-restore-1796962785093.sqlite`. Production runtime remains `ea4930518da19ec3ed06c3fb4482be5ca49a4561`.
+- **Live production verification.** Resend acceptance confirmed by the live application. Inbox delivery, Michelle's own reset and sign-in remain unverified. The test code belongs to the request that issued it. Michelle should request her own code in her browser if she needs to reset, or sign in with the temporary password and verify her recovery email. Existing acceptance and provider gates below remain open.
+
 ## 2026-12-11 — FOND order pause and resume for Michelle
 
 - **Implementation.** Add an account-specific permission for a named manager to pause and resume new FOND orders from the Orders screen. Existing orders remain available. Trading hours, other settings and team roles are unchanged.
