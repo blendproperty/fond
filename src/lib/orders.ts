@@ -1,7 +1,7 @@
 import {attachCounterMember,counterOrderSummary} from './counter-order';
 import {attachOrderRewards,reconcileOrderRewards,orderRewardSummary,type RewardEnvironment} from './loyalty';
 import { enqueueNotification } from './notifications';
-import { assertTrading,settings } from './management';
+import { assertTrading,cafeOrderPause,settings } from './management';
 import {basketPrepMinutes as calculateBasketPrepMinutes} from './preparation-estimates';
 import {currentKitchenDelayMinutes} from './kitchen-workload';
 import {tradingWindow} from './trading-hours';
@@ -263,6 +263,10 @@ export function createOrder(input: {
     const trading=settings();
     const foodTruckIds=new Set(availableMenu.filter(item=>item.category==='Food Truck').map(item=>item.id));
     const hasFoodTruck=input.lines.some(line=>foodTruckIds.has(line.id));
+    const cafePause=cafeOrderPause();
+    if(input.source==='customer'&&cafePause.paused&&input.lines.some(line=>!foodTruckIds.has(line.id))){
+      throw new Error(cafePause.reason+' Remove café items to continue with Shisanyama.');
+    }
     const window=tradingWindow(trading,hasFoodTruck);
     assertFoodTruckOrderingAvailable({hasFoodTruck,source:input.source,enforceHours:trading.enforceHours,cutoffTime:window.closingTime,openingTime:window.openingTime,openDays:window.openDays});
     const orderId=randomUUID();

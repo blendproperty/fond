@@ -1,3 +1,12 @@
+## 2026-12-11 — Café-only order pause with a customer notice
+
+- **Implementation.** The scoped Orders control pauses online café items and keeps Shisanyama (Food Truck) orderable within existing hours and shared capacity rules. Customers see the chosen reason on the FOND landing page and menu. Mixed baskets must remove café items to proceed. Resuming clears the notice. Existing orders, staff entry, order permissions and the Owner-wide trading switch are unchanged.
+- **Testing.** Production build, TypeScript, 279 unit tests and targeted desktop/mobile Playwright checks passed locally. The browser suite exercises the named manager's controls, public notice, blocked café and mixed checkout, successful Shisanyama-only checkout, unchanged global ordering and resume in an isolated fixture.
+- **Commit and push.** This context accompanies the code.
+- **Merge.** Main branch release checks pending.
+- **Deployment and configuration.** Staging and production promotions pending. Default café state remains unpaused.
+- **Live production verification.** Pending. No production orders or pause settings were changed by local testing. Existing user acceptance, provider, data, training and approval gates below remain open.
+
 ## 2026-12-11 — Michelle's recovery address restored and reset email accepted
 
 - **Implementation.** No application code change. Restored the user-authorized pending recovery destination for Michelle's existing active Manager account. No verified destination was overwritten. Her password, role, authenticator and FOND order permission were left unchanged.

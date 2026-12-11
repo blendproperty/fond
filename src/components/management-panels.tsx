@@ -49,16 +49,24 @@ export function CustomersPanel(){
 
 export function OrderIntakePanel() {
   const state = useData('order-intake');
-  const enabled = state.data?.orderingEnabled;
-  return <section className="manage-card" aria-label="New online orders">
-    <h2>New online orders</h2>
+  const paused = state.data?.paused;
+  const [reason,setReason] = useState('');
+  useEffect(()=>setReason(state.data?.reason??''),[state.data]);
+  return <section className="manage-card" aria-label="Café online orders">
+    <h2>Café online orders</h2>
     <Feedback state={state}/>
-    {typeof enabled === 'boolean' && <>
-      <p>{enabled ? 'Orders are enabled during trading hours.' : 'New online orders are paused.'} Existing orders can still be completed.</p>
+    {typeof paused === 'boolean' && <>
+      <p>{paused ? 'New café orders are paused.' : 'Café orders are enabled during trading hours.'} Shisanyama and existing orders are unaffected.</p>
+      <label className="field">Message shown to customers
+        <input value={reason} maxLength={200} onChange={e=>setReason(e.target.value)}
+          placeholder="The café is temporarily closed for a private function."/>
+      </label>
       <button type="button" className="primary" disabled={state.busy}
-        onClick={() => void state.save('order-intake', {orderingEnabled: !enabled})}>
-        {enabled ? 'Pause new orders' : 'Resume new orders'}
+        onClick={() => void state.save('order-intake', {paused: !paused,reason:paused?'':reason})}>
+        {paused ? 'Resume café orders' : 'Pause café orders'}
       </button>
+      {paused&&<button type="button" className="outline" disabled={state.busy}
+        onClick={() => void state.save('order-intake', {paused:true,reason})}>Update customer message</button>}
     </>}
   </section>;
 }

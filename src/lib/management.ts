@@ -61,6 +61,11 @@ export function validateSettings(input:unknown):TradingSettings {
   if(!Array.isArray(s.deliveryLocations)||!s.deliveryLocations.length||s.deliveryLocations.length>200||s.deliveryLocations.some(t=>typeof t!=='string'||!t.includes('|')||!t.split('|')[0].trim()||!t.split('|').slice(1).join('|').trim()||t.length>180))throw new Error('Provide delivery locations as Business | Building.');
   return {...DEFAULT_SETTINGS,...s};
 }
+export const DEFAULT_CAFE_PAUSE_REASON = 'Midpoint Café is temporarily not taking online orders.';
+export function cafeOrderPause() {
+  return document<{paused:boolean;reason:string}>('cafe-order-pause', {paused:false,reason:''});
+}
+
 export function orderingAvailable(s=settings(),now=new Date()) {
   if(!s.orderingEnabled)return false;
   if(!s.enforceHours)return true;
