@@ -1,3 +1,12 @@
+## 2026-12-11 — FOND order pause and resume for Michelle
+
+- **Implementation.** Add an account-specific permission for a named manager to pause and resume new FOND orders from the Orders screen. Existing orders remain available. Trading hours, other settings and team roles are unchanged.
+- **Testing.** TypeScript, the production build and 279 unit tests passed locally. Both desktop and mobile browser tests passed, covering access denial for another manager, restricted settings access, both actions, persistence, and public ordering status in an isolated fixture.
+- **Commit and push.** This context is included with the implementation.
+- **Merge.** Main branch release verification is pending.
+- **Deployment and configuration.** Staging, production promotion and the production account grant are pending.
+- **Live production verification.** Michelle will set her own password through Brett's admin handoff. Her actual sign-in and use of the control are pending. Existing UAT, provider, data, training and approval gates below remain open.
+
 ## 2026-12-10 — FOND invalid WhatsApp number escalation to Ray
 
 - **Implementation.** Escalate locally invalid WhatsApp numbers on active orders to Ray via the approved Midpoint Cafe WhatChimp utility template. Log one escalation per order independently of the existing 30-minute bucket. Include the order reference and reason without customer contact details. Add an opt-in, labelled production delivery check that uses the same send and logging logic without creating an order.

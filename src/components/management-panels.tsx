@@ -47,6 +47,22 @@ export function CustomersPanel(){
     </div><section className="manage-card"><h2>Create profiles from recent orders</h2><p className="small">This does not grant marketing consent.</p>{state.data?.recentOrders?.slice(0,20).map((o:any)=><div className="manage-inline" key={o.id}><span>{o.customer_name} · {o.contact_number||'No phone'} · {o.reference.slice(0,13)}</span><button className="quiet" disabled={state.busy} onClick={()=>state.save('customers',{orderId:o.id})}>Create / find profile</button></div>)}</section></div>;
 }
 
+export function OrderIntakePanel() {
+  const state = useData('order-intake');
+  const enabled = state.data?.orderingEnabled;
+  return <section className="manage-card" aria-label="New online orders">
+    <h2>New online orders</h2>
+    <Feedback state={state}/>
+    {typeof enabled === 'boolean' && <>
+      <p>{enabled ? 'Orders are enabled during trading hours.' : 'New online orders are paused.'} Existing orders can still be completed.</p>
+      <button type="button" className="primary" disabled={state.busy}
+        onClick={() => void state.save('order-intake', {orderingEnabled: !enabled})}>
+        {enabled ? 'Pause new orders' : 'Resume new orders'}
+      </button>
+    </>}
+  </section>;
+}
+
 export function LoyaltyPanel({canConfigure=false}:{canConfigure?:boolean}){
   return <div className="manage-page"><LoyaltyCoupons/>{canConfigure&&<AdminCounterRewards/>}<AdminCoffeeRewards/></div>;
 }

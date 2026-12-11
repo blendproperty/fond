@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getFullMenu, createMenuItem, MenuValidationError } from '@/lib/menu-store';
-import {currentAdmin} from '@/lib/admin-request';
+import {canManageOrderIntake,currentAdmin} from '@/lib/admin-request';
 
 export async function GET() {
-  if (!(await currentAdmin())) {
+  const admin = await currentAdmin();
+  if (!admin) {
     return NextResponse.json({ code: 'ADMIN_AUTH_REQUIRED', message: 'Enter the admin access code.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
-  return NextResponse.json({ menu: getFullMenu(), role:(await currentAdmin())!.role }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ menu: getFullMenu(), role: admin.role, canManageOrderIntake: canManageOrderIntake(admin) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 // Add a new menu item — e.g. a limited-time special that isn't in the

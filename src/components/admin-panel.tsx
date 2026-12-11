@@ -6,7 +6,7 @@ import { money, categories, type Category, type Meal, type Modifier } from '@/li
 
 import {LoyaltyApprovalBadge} from './loyalty-approval-badge';
 import { ReportsDashboard } from './reports-dashboard';
-import { CustomersPanel,MarketingPanel,LoyaltyPanel,FinancePanel,SettingsPanel } from './management-panels';
+import { CustomersPanel,MarketingPanel,LoyaltyPanel,FinancePanel,OrderIntakePanel,SettingsPanel } from './management-panels';
 import { NotificationHistoryPanel } from './notification-history-panel';
 
 
@@ -46,6 +46,7 @@ export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:
   const [checking, setChecking] = useState(true);
   const [code, setCode] = useState('');
   const [role,setRole]=useState<string|null>(null);
+  const [canManageOrderIntake, setCanManageOrderIntake] = useState(false);
   const [named,setNamed]=useState(false);
   const [username,setUsername]=useState('');
   const [twoFactorCode,setTwoFactorCode]=useState('');
@@ -56,7 +57,12 @@ export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:
   const navigation=(workspace==='operations'?NAV.filter(n=>n.key==='settings').map(n=>({...n,label:'Team & settings'})):NAV).filter(n=>n.key!=='settings'||canConfigure);
   const check = useCallback(async () => {
     const res = await fetch('/api/admin/menu', { cache: 'no-store' });
-    setLocked(!res.ok);if(res.ok)setRole((await res.json()).role);
+    setLocked(!res.ok);
+    if (res.ok) {
+      const data = await res.json();
+      setRole(data.role);
+      setCanManageOrderIntake(data.canManageOrderIntake === true);
+    }
   }, []);
 
   useEffect(() => { check().finally(() => setChecking(false)); }, [check]);
@@ -130,7 +136,7 @@ export function AdminPanel({onLogout,workspace='all',initialSection}:{onLogout?:
           </div>
         </header>
         {tab === 'menu' && <MenuAdmin />}
-        {tab === 'orders' && <OrdersAdmin />}
+        {tab === 'orders' && <>{canManageOrderIntake && <OrderIntakePanel/>}<OrdersAdmin/></>}
         {tab === 'notifications' && <NotificationHistoryPanel />}
         {tab === 'reports' && <ReportsDashboard />}
         {tab === 'loyalty' && <LoyaltyPanel canConfigure={role==='super-admin'}/>}
