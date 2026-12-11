@@ -70,7 +70,13 @@ test('a designated manager can pause café orders without closing Shisanyama', a
 
     const reason='The café is temporarily closed for a private function.';
     const cafe=page.getByRole('region',{name:'Café order controls'});
-    await cafe.getByLabel('Message shown to customers').fill(reason);
+    const reasonInput=cafe.getByLabel('Message shown to customers');
+    const pauseButton=cafe.getByRole('button',{name:'Pause café orders'});
+    const panel=page.getByRole('region',{name:'Pause online orders'});
+    expect(await panel.evaluate(el=>parseFloat(getComputedStyle(el).marginBottom))).toBeGreaterThanOrEqual(20);
+    const inputBox=await reasonInput.boundingBox(),buttonBox=await pauseButton.boundingBox();
+    expect(buttonBox!.y-(inputBox!.y+inputBox!.height)).toBeGreaterThanOrEqual(12);
+    await reasonInput.fill(reason);
     await page.getByRole('button', {name: 'Pause café orders'}).click();
     await expect(page.getByText('New café orders are paused.', {exact: false})).toBeVisible();
     expect((await (await root.get(settingsRoute)).json()).settings).toEqual(fixtureSettings);

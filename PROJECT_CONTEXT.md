@@ -1,11 +1,20 @@
+## 2026-12-11 — Spacing around the outlet pause controls
+
+- **Implementation.** Add responsive padding in the outlet cards, space above the action buttons, and a margin between the controls and the order filters.
+- **Testing.** Production build and desktop/mobile Playwright checks passed locally. The test measures the gap between the message field and the button and the margin below the panel.
+- **Commit and push.** This context accompanies the stylesheet and browser fixture change.
+- **Merge.** Hosted checks pending.
+- **Deployment and configuration.** Production promotion pending. No production account or ordering settings are part of this styling change.
+- **Live production verification.** Pending. Existing staff and operational acceptance gates remain open.
+
 ## 2026-12-11 — Independent Café and Shisanyama pause controls, plus Ray's access
 
 - **Implementation.** Both outlets have independent pause, resume and public-message controls in FOND Orders. Pausing both is supported. Outlet notices appear on the customer landing page and menu, and checkout rejects items from paused outlets. Each outlet retains its normal trading hours. Michelle's existing account grant is preserved. Additional named Manager grants allow Ray to use the same controls without Owner access. Existing orders, staff order entry and the Owner-wide trading switch are unchanged.
-- **Testing.** TypeScript, production build and 279 unit tests passed locally. Hosted verification and final release readbacks pending.
-- **Commit and push.** This context accompanies the code.
-- **Merge.** Main branch release verification pending.
-- **Deployment and configuration.** Latest production release and Ray's production grant pending. The already deployed interim version provides a café-only pause.
-- **Live production verification.** Pending for independent outlet selection and Ray's grant. No live pause, resume, or checkout was made to test the change. Existing operational and user acceptance gates remain open.
+- **Testing.** TypeScript, production build, 279 unit tests and desktop/mobile checks passed. Tests cover either outlet paused, both paused, independent resume, the customer notices, mixed-basket rejection, ordering from the available outlet, and access for two named managers with other managers denied. [Hosted verification](https://github.com/blendproperty/fond/actions/runs/48720431359) passed.
+- **Commit and push.** Application commit `49381877e75ea480798cf8827e4fae78530591b0` pushed to canonical `main`.
+- **Merge.** Fast-forwarded `main` directly, with no pull request or merge commit.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/48721227252) and [production promotion](https://github.com/blendproperty/fond/actions/runs/48721387731) passed on the exact revision. First production attempt timed out connecting to SSH. Retry succeeded. Added one audited production grant to Ray's existing active Manager account. Michelle's Manager role and existing grant were preserved.
+- **Live production verification.** Verified exact production checkout, health and customer menu HTTP 200, and anonymous write-access endpoint read rejected with HTTP 403. Both grants were read back. No live pause, resume or checkout was submitted. Global ordering stayed enabled, and both outlet pauses were off at verification. Named staff use of the live control and existing operational acceptance gates remain open.
 
 ## 2026-12-11 — Café-only order pause with a customer notice
 

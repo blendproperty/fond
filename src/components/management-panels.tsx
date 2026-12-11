@@ -49,7 +49,7 @@ export function CustomersPanel(){
 
 export function OrderIntakePanel() {
   const state = useData('order-intake');
-  return <section className="manage-card" aria-label="Pause online orders">
+  return <section className="manage-card order-intake-panel" aria-label="Pause online orders">
     <h2>Pause online orders</h2>
     <p>Choose which outlet to pause. Existing orders can still be completed.</p>
     <Feedback state={state}/>
@@ -66,18 +66,18 @@ function OutletPauseForm({outlet,label,pause,state}:{outlet:'cafe'|'shisanyama';
   useEffect(()=>setReason(pause.reason),[pause.reason]);
   const name=outlet==='cafe'?'café':label;
   const save=(paused:boolean)=>void state.save('order-intake',{outlet,paused,reason:paused?reason:''});
-  return <section className="manage-card" aria-label={label+' order controls'}>
+  return <section className="manage-card order-intake-outlet" aria-label={label+' order controls'}>
     <h3>{label}</h3>
     <p>{pause.paused ? 'New '+name+' orders are paused.' : label+' orders are enabled during trading hours.'}</p>
     <label className="field">Message shown to customers
       <input value={reason} maxLength={200} onChange={e=>setReason(e.target.value)}
         placeholder={outlet==='cafe'?'The café is temporarily closed for a private function.':'Shisanyama is temporarily closed.'}/>
     </label>
-    <button type="button" className="primary" disabled={state.busy} onClick={()=>save(!pause.paused)}>
+    <div className="order-intake-actions"><button type="button" className="primary" disabled={state.busy} onClick={()=>save(!pause.paused)}>
       {pause.paused?'Resume':'Pause'} {name} orders
     </button>
     {pause.paused&&<button type="button" className="outline" disabled={state.busy}
-      onClick={()=>save(true)}>Update customer message</button>}
+      onClick={()=>save(true)}>Update customer message</button>}</div>
   </section>;
 }
 
