@@ -2,10 +2,10 @@
 
 - **Implementation.** Add responsive padding in the outlet cards, space above the action buttons, and a margin between the controls and the order filters.
 - **Testing.** Production build and desktop/mobile Playwright checks passed locally. The test measures the gap between the message field and the button and the margin below the panel.
-- **Commit and push.** This context accompanies the stylesheet and browser fixture change.
-- **Merge.** Hosted checks pending.
-- **Deployment and configuration.** Production promotion pending. No production account or ordering settings are part of this styling change.
-- **Live production verification.** Pending. Existing staff and operational acceptance gates remain open.
+- **Commit and push.** Stylesheet and browser assertions pushed to `main` at `8c9f6132cb4971dae52fc29bc9f7e346a86a770f`. This evidence is a separate documentation commit.
+- **Merge.** Fast-forwarded `main` directly. [Hosted verification](https://github.com/blendproperty/fond/actions/runs/48721750229) passed.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/48722534836) passed after retrying an SSH connection timeout. [Production promotion](https://github.com/blendproperty/fond/actions/runs/48722794295) passed on the exact revision. No production account or ordering settings were changed by the styling release.
+- **Live production verification.** Verified exact runtime, admin and health HTTP 200 and confirmed the live admin page served the stylesheet containing the spacing rules. Global ordering remained enabled and both outlet pauses were off at readback. Authenticated visual verification was covered by the desktop/mobile fixtures. Named staff use of the production controls, and earlier operational acceptance gates, remain open.
 
 ## 2026-12-11 — Independent Café and Shisanyama pause controls, plus Ray's access
 
