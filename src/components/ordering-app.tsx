@@ -50,7 +50,7 @@ function timingLabel(order:TrackedOrder){
 
 export function OrderingApp({premium=false}:{premium?:boolean}) {
   useEffect(()=>{if(premium)window.scrollTo(0,0);},[premium]);
-  const [store,setStore]=useState<{settings:TradingSettings;content:SiteContent;open:boolean;cafePause?:{paused:boolean;reason:string};onlinePayments:boolean;paymentMode?:'live'|'sandbox'|'none';queueDelayMinutes?:number}|null>(null);
+  const [store,setStore]=useState<{settings:TradingSettings;content:SiteContent;open:boolean;cafePause?:{paused:boolean;reason:string};shisanyamaPause?:{paused:boolean;reason:string};onlinePayments:boolean;paymentMode?:'live'|'sandbox'|'none';queueDelayMinutes?:number}|null>(null);
   useEffect(()=>{const timer=setInterval(()=>{fetch('/api/store').then(r=>r.json()).then(setStore).catch(()=>{});},60000);return()=>clearInterval(timer);},[]);
   const rewardVersion=useRef(0);
   const [rewardCode,setRewardCode]=useState(''),[appliedReward,setAppliedReward]=useState(''),[rewardDiscount,setRewardDiscount]=useState(0),[rewardMessage,setRewardMessage]=useState(''),[rewardBusy,setRewardBusy]=useState(false);
@@ -189,7 +189,9 @@ export function OrderingApp({premium=false}:{premium?:boolean}) {
   const orderClosingTime=orderWindow.closingTime;
   const cafePause=store?.cafePause;
   const hasCafe=cart.some(line=>!foodTruckIds.has(line.id));
-  const foodTruckAvailable=store?.open!==false&&(!store?.settings.enforceHours||withinTradingWindow(truckWindow));
+  const truckPause=store?.shisanyamaPause;
+  const pausedTruckBasket=!!truckPause?.paused&&hasFoodTruck;
+  const foodTruckAvailable=!truckPause?.paused&&store?.open!==false&&(!store?.settings.enforceHours||withinTradingWindow(truckWindow));
   const pausedCafeBasket=!!cafePause?.paused&&hasCafe;
   const restaurantAvailable=store?.open!==false&&(!store?.settings.enforceHours||withinTradingWindow(tradingWindow(hours)));
   const cafeAvailable=restaurantAvailable&&!cafePause?.paused;
@@ -233,7 +235,8 @@ export function OrderingApp({premium=false}:{premium?:boolean}) {
     const normalizedEmail=customerEmail.trim().toLowerCase();
     try {
       if (store && !store.open) throw new Error(store.settings.closedMessage);
-      if (pausedCafeBasket) throw new Error('Remove café items to continue with Shisanyama.');
+      if (pausedTruckBasket) throw new Error(truckPause?.reason || 'Shisanyama online orders are paused.');
+      if (pausedCafeBasket) throw new Error(cafePause?.reason || 'Café online orders are paused.');
       if (offline) throw new Error('Reconnect before continuing.');
       quoteCart(cart, menu);
       if(rewardCode.trim()&&!appliedReward)throw new Error('Apply your coffee code again after changing the basket, or remove it.');
@@ -315,6 +318,7 @@ export function OrderingApp({premium=false}:{premium?:boolean}) {
       {reorderMessage&&<p className="store-announcement" role="status">{reorderMessage}</p>}
       {store&&!store.open&&<div role="status" className="store-announcement">{store.settings.closedMessage}</div>}
       {cafePause?.paused&&<div role="status" className="store-announcement"><strong>Café online orders paused.</strong> {cafePause.reason} {foodTruckAvailable&&'Shisanyama is still taking orders.'}</div>}
+      {truckPause?.paused&&<div role="status" className="store-announcement"><strong>Shisanyama online orders paused.</strong> {truckPause.reason} {cafeAvailable&&'The café is still taking orders.'}</div>}
       {store?.onlinePayments&&store?.paymentMode==='sandbox'&&<div role="status" className="sandbox-payment-banner"><strong>YOCO TEST PAYMENT MODE</strong><span>No real money will be charged. Orders and payment confirmations are for controlled FOND testing only.</span></div>}
       <CustomerPromotions promotions={store?.content.promotions??[]} suspended={!!panel||!!confirmation} onAction={target=>{if(target&&categories.includes(target as Category)){setCategory(target as Category);setMenuSearch('');}document.getElementById('menu')?.scrollIntoView({behavior:'smooth'});}}/>
       <section id="menu" className="menu-section"><div className="section-top"><div><p className="eyebrow">YOUR NEXT FAVOURITE</p><h2>What sounds good?</h2></div></div>
@@ -356,8 +360,9 @@ export function OrderingApp({premium=false}:{premium?:boolean}) {
             <button role="tab" aria-selected={fulfillment==='dine_in'} disabled={store?.settings.collectionEnabled===false} onClick={()=>setFulfillment('dine_in')}><Utensils size={16}/> Dine in</button>
             <button role="tab" aria-selected={fulfillment === 'delivery'} disabled={store?.settings.deliveryEnabled===false} onClick={() => {setFulfillment('delivery');}}><Truck size={16} /> Delivery</button>
           </div>
-          {pausedCafeBasket&&<p className="notice" role="alert">{cafePause?.reason} Remove café items to continue with Shisanyama.</p>}
-          {hasFoodTruck&&!foodTruckAvailable&&<p className="notice" role="alert">Food Truck ordering is closed. Trading days: {tradingDayNames(hours.foodTruckOpenDays)}.</p>}
+          {pausedCafeBasket&&<p className="notice" role="alert">{cafePause?.reason} {foodTruckAvailable&&'Remove café items to continue with Shisanyama.'}</p>}
+          {pausedTruckBasket&&<p className="notice" role="alert">{truckPause?.reason} {cafeAvailable&&'Remove Shisanyama items to continue with café items.'}</p>}
+          {hasFoodTruck&&!foodTruckAvailable&&!pausedTruckBasket&&<p className="notice" role="alert">Food Truck ordering is closed. Trading days: {tradingDayNames(hours.foodTruckOpenDays)}.</p>}
           <label className="field">Your name<input value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="So FOND knows who this is for" /></label>
           <label className="field">{fulfillment==='delivery'?'Preferred delivery time (today)':fulfillment==='dine_in'?'Expected arrival time (today)':'Preferred collection time (today)'}<select value={collection} disabled={!collectionOptions.length} onChange={(e) => setCollection(e.target.value)}>{!collectionOptions.length&&<option value="">Today&rsquo;s {fulfillment==='delivery'?'delivery':'collection'} window has closed</option>}{collectionGroups.map(group=><optgroup label={group.label} key={group.label}>{group.slots.map(slot=><option value={slot.value} key={slot.value}>{slot.label}</option>)}</optgroup>)}</select><span className="small">Today only · {hasFoodTruck?'Food Truck':'Kitchen'} closes at {orderClosingTime}.</span></label>
           {fulfillment==='delivery'&&<>

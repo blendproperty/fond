@@ -49,25 +49,35 @@ export function CustomersPanel(){
 
 export function OrderIntakePanel() {
   const state = useData('order-intake');
-  const paused = state.data?.paused;
-  const [reason,setReason] = useState('');
-  useEffect(()=>setReason(state.data?.reason??''),[state.data]);
-  return <section className="manage-card" aria-label="Café online orders">
-    <h2>Café online orders</h2>
+  return <section className="manage-card" aria-label="Pause online orders">
+    <h2>Pause online orders</h2>
+    <p>Choose which outlet to pause. Existing orders can still be completed.</p>
     <Feedback state={state}/>
-    {typeof paused === 'boolean' && <>
-      <p>{paused ? 'New café orders are paused.' : 'Café orders are enabled during trading hours.'} Shisanyama and existing orders are unaffected.</p>
-      <label className="field">Message shown to customers
-        <input value={reason} maxLength={200} onChange={e=>setReason(e.target.value)}
-          placeholder="The café is temporarily closed for a private function."/>
-      </label>
-      <button type="button" className="primary" disabled={state.busy}
-        onClick={() => void state.save('order-intake', {paused: !paused,reason:paused?'':reason})}>
-        {paused ? 'Resume café orders' : 'Pause café orders'}
-      </button>
-      {paused&&<button type="button" className="outline" disabled={state.busy}
-        onClick={() => void state.save('order-intake', {paused:true,reason})}>Update customer message</button>}
-    </>}
+    {state.data&&<div className="manage-split">
+      <OutletPauseForm outlet="cafe" label="Café" pause={state.data.cafe} state={state}/>
+      <OutletPauseForm outlet="shisanyama" label="Shisanyama" pause={state.data.shisanyama} state={state}/>
+    </div>}
+  </section>;
+}
+
+function OutletPauseForm({outlet,label,pause,state}:{outlet:'cafe'|'shisanyama';label:string;
+    pause:{paused:boolean;reason:string};state:ReturnType<typeof useData>}) {
+  const [reason,setReason] = useState(pause.reason);
+  useEffect(()=>setReason(pause.reason),[pause.reason]);
+  const name=outlet==='cafe'?'café':label;
+  const save=(paused:boolean)=>void state.save('order-intake',{outlet,paused,reason:paused?reason:''});
+  return <section className="manage-card" aria-label={label+' order controls'}>
+    <h3>{label}</h3>
+    <p>{pause.paused ? 'New '+name+' orders are paused.' : label+' orders are enabled during trading hours.'}</p>
+    <label className="field">Message shown to customers
+      <input value={reason} maxLength={200} onChange={e=>setReason(e.target.value)}
+        placeholder={outlet==='cafe'?'The café is temporarily closed for a private function.':'Shisanyama is temporarily closed.'}/>
+    </label>
+    <button type="button" className="primary" disabled={state.busy} onClick={()=>save(!pause.paused)}>
+      {pause.paused?'Resume':'Pause'} {name} orders
+    </button>
+    {pause.paused&&<button type="button" className="outline" disabled={state.busy}
+      onClick={()=>save(true)}>Update customer message</button>}
   </section>;
 }
 

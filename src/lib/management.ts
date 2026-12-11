@@ -66,6 +66,10 @@ export function cafeOrderPause() {
   return document<{paused:boolean;reason:string}>('cafe-order-pause', {paused:false,reason:''});
 }
 
+export function shisanyamaOrderPause() {
+  return document<{paused:boolean;reason:string}>('shisanyama-order-pause', {paused:false,reason:''});
+}
+
 export function orderingAvailable(s=settings(),now=new Date()) {
   if(!s.orderingEnabled)return false;
   if(!s.enforceHours)return true;

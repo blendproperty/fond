@@ -1,11 +1,20 @@
+## 2026-12-11 — Independent Café and Shisanyama pause controls, plus Ray's access
+
+- **Implementation.** Both outlets have independent pause, resume and public-message controls in FOND Orders. Pausing both is supported. Outlet notices appear on the customer landing page and menu, and checkout rejects items from paused outlets. Each outlet retains its normal trading hours. Michelle's existing account grant is preserved. Additional named Manager grants allow Ray to use the same controls without Owner access. Existing orders, staff order entry and the Owner-wide trading switch are unchanged.
+- **Testing.** TypeScript, production build and 279 unit tests passed locally. Hosted verification and final release readbacks pending.
+- **Commit and push.** This context accompanies the code.
+- **Merge.** Main branch release verification pending.
+- **Deployment and configuration.** Latest production release and Ray's production grant pending. The already deployed interim version provides a café-only pause.
+- **Live production verification.** Pending for independent outlet selection and Ray's grant. No live pause, resume, or checkout was made to test the change. Existing operational and user acceptance gates remain open.
+
 ## 2026-12-11 — Café-only order pause with a customer notice
 
 - **Implementation.** The scoped Orders control pauses online café items and keeps Shisanyama (Food Truck) orderable within existing hours and shared capacity rules. Customers see the chosen reason on the FOND landing page and menu. Mixed baskets must remove café items to proceed. Resuming clears the notice. Existing orders, staff entry, order permissions and the Owner-wide trading switch are unchanged.
 - **Testing.** Production build, TypeScript, 279 unit tests and targeted desktop/mobile Playwright checks passed locally. The browser suite exercises the named manager's controls, public notice, blocked café and mixed checkout, successful Shisanyama-only checkout, unchanged global ordering and resume in an isolated fixture. The [first hosted run](https://github.com/blendproperty/fond/actions/runs/48713828147) timed out in an existing loyalty email preview while loading its production logo. The test now uses the same checked-in logo. Both focused desktop and mobile suites passed after that change.
-- **Commit and push.** This context accompanies the code.
-- **Merge.** Main branch release checks pending.
-- **Deployment and configuration.** Staging and production promotions pending. Default café state remains unpaused.
-- **Live production verification.** Pending. No production orders or pause settings were changed by local testing. Existing user acceptance, provider, data, training and approval gates below remain open.
+- **Commit and push.** Implementation at `04b1d4c267e7d9976f0e6f0b9e6948d4483f9c05` and fixture correction at `6c2f0dbfae0df18a37e4831b4badee8e9a94f933`.
+- **Merge.** Fast-forwarded `main` directly. [Hosted verification](https://github.com/blendproperty/fond/actions/runs/48716424831) passed.
+- **Deployment and configuration.** [Staging](https://github.com/blendproperty/fond/actions/runs/48717291101) and [production promotion](https://github.com/blendproperty/fond/actions/runs/48717438842) passed for the same revision. Default café state remained unpaused.
+- **Live production verification.** Confirmed exact runtime, health and menu HTTP 200, anonymous intake access HTTP 403 and Michelle's unchanged grant. The global order toggle stayed enabled, café pause remained off, and no customer notice was active. No live order or pause was submitted. Existing user acceptance, provider, data, training and approval gates below remain open.
 
 ## 2026-12-11 — Michelle's recovery address restored and reset email accepted
 

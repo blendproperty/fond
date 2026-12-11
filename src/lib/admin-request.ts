@@ -7,7 +7,8 @@ export function canManageOrderIntake(admin: Awaited<ReturnType<typeof currentAdm
   if (!admin) return false;
   if (admin.role === 'owner' || admin.role === 'super-admin') return true;
   return admin.role === 'manager' &&
-    admin.actor === document<string | null>('order-intake-manager', null);
+    (admin.actor === document<string | null>('order-intake-manager', null) ||
+     document<string[]>('order-intake-additional-managers', []).includes(admin.actor));
 }
 
 export async function currentAdmin(){

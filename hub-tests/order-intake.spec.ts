@@ -7,6 +7,9 @@ test('a designated manager can pause café orders without closing Shisanyama', a
   const settingsRoute = '/api/admin/manage/settings';
   const password = 'isolated-order-intake-password';
   const granted = 'intake-granted-' + info.project.name + '-' + Date.now();
+  const second = 'intake-second-' + info.project.name + '-' + Date.now();
+  const cafeBody=(paused:boolean,reason='')=>({outlet:'cafe',paused,reason});
+  const truckBody=(paused:boolean,reason='')=>({outlet:'shisanyama',paused,reason});
   const other = 'intake-other-' + info.project.name + '-' + Date.now();
 
   const login = await request.post('/api/admin/login', {data: {code: 'isolated-hub-admin'}});
@@ -14,7 +17,7 @@ test('a designated manager can pause café orders without closing Shisanyama', a
   const root = await playwright.request.newContext({
     baseURL, extraHTTPHeaders: {Cookie: login.headers()['set-cookie'].split(';')[0]},
   });
-  for (const username of [granted, other]) {
+  for (const username of [granted, second, other]) {
     const response = await root.post('/api/admin/manage/team', {
       data: {name: username, username, role: 'manager', active: true, password},
     });
@@ -29,6 +32,10 @@ test('a designated manager can pause café orders without closing Shisanyama', a
   db.prepare("INSERT INTO app_documents VALUES ('order-intake-manager',?,?)").run(
     JSON.stringify('team:' + account.id), new Date().toISOString(),
   );
+  const secondAccount = db.prepare('SELECT id FROM team_members WHERE username=?').get(second) as {id:string};
+  db.prepare("INSERT INTO app_documents VALUES ('order-intake-additional-managers',?,?)").run(
+    JSON.stringify(['team:'+secondAccount.id]),new Date().toISOString(),
+  );
   async function managerClient(username: string) {
     const login = await request.post('/api/team/session', {data: {username, password}});
     expect(login.ok()).toBe(true);
@@ -40,7 +47,7 @@ test('a designated manager can pause café orders without closing Shisanyama', a
   try {
     const outsider = await managerClient(other);
     expect((await outsider.get(intake)).status()).toBe(403);
-    expect((await outsider.post(intake, {data: {paused: true,reason: ''}})).status()).toBe(403);
+    expect((await outsider.post(intake, {data: cafeBody(true)})).status()).toBe(403);
     await outsider.dispose();
 
     await page.goto('/admin');
@@ -53,16 +60,17 @@ test('a designated manager can pause café orders without closing Shisanyama', a
     const manager = await managerClient(granted);
     expect((await manager.post(settingsRoute, {data: baseline})).status()).toBe(403);
     expect((await manager.post(intake, {
-      data: {paused: true, reason: '', deliveryEnabled: false},
+      data: {...cafeBody(true), deliveryEnabled:false},
     })).status()).toBe(400);
     expect((await manager.post(intake, {
-      data: {paused: true,reason: ''}, headers: {Origin: 'https://foreign.example'},
+      data: cafeBody(true), headers: {Origin: 'https://foreign.example'},
     })).status()).toBe(403);
 
     await manager.dispose();
 
     const reason='The café is temporarily closed for a private function.';
-    await page.getByLabel('Message shown to customers').fill(reason);
+    const cafe=page.getByRole('region',{name:'Café order controls'});
+    await cafe.getByLabel('Message shown to customers').fill(reason);
     await page.getByRole('button', {name: 'Pause café orders'}).click();
     await expect(page.getByText('New café orders are paused.', {exact: false})).toBeVisible();
     expect((await (await root.get(settingsRoute)).json()).settings).toEqual(fixtureSettings);
@@ -94,18 +102,42 @@ test('a designated manager can pause café orders without closing Shisanyama', a
     await page.reload();
     await page.locator('.team-areas').getByRole('button', {name: /^FOND/}).click();
     await page.getByRole('button', {name: 'Orders', exact: true}).click();
-    await expect(page.getByLabel('Message shown to customers')).toHaveValue(reason);
+    await expect(cafe.getByLabel('Message shown to customers')).toHaveValue(reason);
     await page.getByRole('button', {name: 'Resume café orders'}).click();
     await expect(page.getByRole('button', {name: 'Pause café orders'})).toBeVisible();
     await customer.reload();
     await expect(customer.getByRole('button',{name:'Add Smashed Avo',exact:true})).toBeEnabled();
     await expect(customer.getByText(reason)).toHaveCount(0);
+    const ray=await managerClient(second);
+    const truckReason='The Shisanyama kitchen is paused for maintenance.';
+    expect((await ray.post(intake,{data:truckBody(true,truckReason)})).ok()).toBe(true);
+    await customer.reload();
+    await expect(customer.getByRole('status').filter({hasText:truckReason})).toContainText('The café is still taking orders.');
+    await expect(customer.getByRole('button',{name:'Add Smashed Avo',exact:true})).toBeEnabled();
+    const cafeOrder=await order(['espresso-single']);
+    expect(cafeOrder.status(),await cafeOrder.text()).toBe(201);
+    const blockedTruck=await order(['truck-kota-russian']);
+    expect(blockedTruck.status()).toBe(400);
+    expect((await blockedTruck.json()).message).toContain(truckReason);
+    expect((await ray.post(intake,{data:cafeBody(true,reason)})).ok()).toBe(true);
+    expect((await order(['espresso-single'])).status()).toBe(400);
+    expect((await order(['truck-kota-russian'])).status()).toBe(400);
+    await page.reload();
+    await page.locator('.team-areas').getByRole('button', {name: /^FOND/}).click();
+    await page.getByRole('button', {name: 'Orders', exact: true}).click();
+    await page.getByRole('button',{name:'Resume Shisanyama orders'}).click();
+    await expect(page.getByRole('button',{name:'Pause Shisanyama orders'})).toBeVisible();
+    const afterResume=(await (await request.get('/api/store')).json());
+    expect(afterResume.shisanyamaPause).toEqual({paused:false,reason:''});
+    expect(afterResume.cafePause).toEqual({paused:true,reason});
+    await ray.dispose();
     await customer.close();
     expect((await (await root.get(settingsRoute)).json()).settings).toEqual(fixtureSettings);
   } finally {
-    await root.post(intake,{data:{paused:false,reason:''}});
+    await root.post(intake,{data:cafeBody(false)});
+    await root.post(intake,{data:truckBody(false)});
     await root.post(settingsRoute, {data: baseline});
-    db.prepare("DELETE FROM app_documents WHERE key='order-intake-manager'").run();
+    db.prepare("DELETE FROM app_documents WHERE key IN ('order-intake-manager','order-intake-additional-managers')").run();
     db.close();
     await root.dispose();
   }
